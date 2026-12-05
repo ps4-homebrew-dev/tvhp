@@ -706,6 +706,9 @@ void App::EnsureRowVisible(const char* list_id, int index, float row_pitch)
   if (view_h <= 0.0f)
     return;
 
+  // row_pitch is in dp, the layout and scroll offsets in pixels.
+  row_pitch *= document_->GetContext()->GetDensityIndependentPixelRatio();
+
   // The selected row in the middle, where the list allows.
   float target = index * row_pitch - (view_h - row_pitch) * 0.5f;
   const float max_scroll = std::max(0.0f, list->GetScrollHeight() - view_h);

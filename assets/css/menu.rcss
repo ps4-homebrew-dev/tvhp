@@ -8,44 +8,44 @@
 #menu-scrim {
 	z-index: 9;
 	position: absolute;
-	left: 0px;
-	top: 0px;
-	right: 0px;
-	bottom: 0px;
+	left: 0dp;
+	top: 0dp;
+	right: 0dp;
+	bottom: 0dp;
 	background-color: #05080f60;
 	animation: 0.18s cubic-out fade-in;
 }
 #menu-scrim.dialog {
 	background-color: #05080fa0;
-	backdrop-filter: blur(10px);
+	backdrop-filter: blur(10dp);
 }
 
 /* On the right, where the PS4's own Options menu comes in. */
 #menu {
 	z-index: 10;
 	position: absolute;
-	right: 0px;
-	top: 0px;
-	bottom: 0px;
+	right: 0dp;
+	top: 0dp;
+	bottom: 0dp;
 	box-sizing: border-box;
-	width: 660px;
-	padding: 72px 40px;
+	width: 660dp;
+	padding: 72dp 40dp;
 	display: flex;
 	flex-direction: column;
 	decorator: linear-gradient(270deg, #141c2e 0%, #10172a 100%);
-	border-left: 1px #ffffff14;
-	box-shadow: #000000a0 -20px 0px 60px 0px;
+	border-left: 1dp #ffffff14;
+	box-shadow: #000000a0 -20dp 0dp 60dp 0dp;
 	animation: 0.18s cubic-out blade-in;
 }
 
 @keyframes blade-in {
-	from { transform: translateX(80px); opacity: 0; }
-	to   { transform: translateX(0px); opacity: 1; }
+	from { transform: translateX(80dp); opacity: 0; }
+	to   { transform: translateX(0dp); opacity: 1; }
 }
 
 .menu-title {
-	margin: 0px 0px 36px 24px;
-	font-size: 30px;
+	margin: 0dp 0dp 36dp 24dp;
+	font-size: 30dp;
 	font-weight: bold;
 	color: #ffffff;
 	white-space: nowrap;
@@ -67,15 +67,15 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 72px;
-	margin-bottom: 6px;
-	padding: 0px 24px;
-	border-radius: 12px;
+	height: 72dp;
+	margin-bottom: 6dp;
+	padding: 0dp 24dp;
+	border-radius: 12dp;
 }
 
 .menu-label {
 	flex: 1;
-	font-size: 28px;
+	font-size: 28dp;
 	color: #c5cee0;
 	white-space: nowrap;
 	overflow: hidden;
@@ -84,8 +84,8 @@
 
 /* The value is what changes with left / right: keep it visible. */
 .menu-value {
-	max-width: 340px;
-	font-size: 24px;
+	max-width: 340dp;
+	font-size: 24dp;
 	color: #8593ab;
 	white-space: nowrap;
 	overflow: hidden;
@@ -94,7 +94,7 @@
 
 .menu-row.selected {
 	decorator: linear-gradient(90deg, #f7c26c 0%, #e9a13c 100%);
-	box-shadow: #f5b45338 0px 6px 22px 0px;
+	box-shadow: #f5b45338 0dp 6dp 22dp 0dp;
 }
 .menu-row.selected .menu-label { color: #241604; font-weight: bold; }
 .menu-row.selected .menu-value { color: #5a3c0e; }
@@ -109,17 +109,17 @@
 	left: 50%;
 	top: 50%;
 	bottom: auto;
-	width: 760px;
-	margin-left: -380px;
-	margin-top: -210px;
-	padding: 40px 48px 32px 48px;
+	width: 760dp;
+	margin-left: -380dp;
+	margin-top: -210dp;
+	padding: 40dp 48dp 32dp 48dp;
 	right: auto;
-	border-left-width: 0px;
-	border: 1px #ffffff1f;
-	border-radius: 26px;
+	border-left-width: 0dp;
+	border: 1dp #ffffff1f;
+	border-radius: 26dp;
 	decorator: none;
 	background-color: #141c2ef0;
-	box-shadow: #000000a0 0px 24px 70px 0px;
+	box-shadow: #000000a0 0dp 24dp 70dp 0dp;
 	animation: 0.2s cubic-out dialog-in;
 }
 
@@ -129,14 +129,14 @@
 }
 
 #menu.dialog .menu-title {
-	margin: 0px 0px 28px 0px;
-	font-size: 34px;
+	margin: 0dp 0dp 28dp 0dp;
+	font-size: 34dp;
 	text-align: center;
 }
 
 #menu.dialog .menu-row {
 	justify-content: center;
-	border-radius: 14px;
+	border-radius: 14dp;
 }
 
 #menu.dialog .menu-label {
@@ -145,25 +145,25 @@
 
 /* Resume: where it was left, as text and as a bar like the player's. */
 .dialog-meta {
-	margin: -18px 0px 28px 0px;
-	font-size: 22px;
+	margin: -18dp 0dp 28dp 0dp;
+	font-size: 22dp;
 	color: #8593ab;
 	text-align: center;
 }
 
 .dialog-progress {
 	position: relative;
-	height: 6px;
-	margin: -6px 0px 30px 0px;
+	height: 6dp;
+	margin: -6dp 0dp 30dp 0dp;
 	background-color: #ffffff1f;
-	border-radius: 3px;
+	border-radius: 3dp;
 }
 
 .dialog-played {
 	position: absolute;
-	left: 0px;
-	top: 0px;
-	height: 6px;
+	left: 0dp;
+	top: 0dp;
+	height: 6dp;
 	decorator: linear-gradient(90deg, #e09a37 0%, #f5b453 100%);
-	border-radius: 3px;
+	border-radius: 3dp;
 }

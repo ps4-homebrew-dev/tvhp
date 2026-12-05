@@ -5,12 +5,12 @@
 .detail-box {
 	box-sizing: border-box;
 	display: block;
-	height: 272px;
-	margin-top: 24px;
-	padding: 30px 36px;
+	height: 272dp;
+	margin-top: 24dp;
+	padding: 30dp 36dp;
 	background-color: #ffffff08;
-	border: 1px #ffffff12;
-	border-radius: 18px;
+	border: 1dp #ffffff12;
+	border-radius: 18dp;
 	overflow: hidden;
 }
 
@@ -19,13 +19,13 @@
 .detail-box.tall {
 	flex: 1;
 	height: auto;
-	margin-top: 0px;
-	margin-bottom: 8px;
+	margin-top: 0dp;
+	margin-bottom: 8dp;
 }
 
 .detail-title {
 	display: block;
-	font-size: 34px;
+	font-size: 34dp;
 	font-weight: bold;
 	color: #ffffff;
 	white-space: nowrap;
@@ -35,8 +35,8 @@
 
 .detail-meta {
 	display: block;
-	margin-top: 8px;
-	font-size: 22px;
+	margin-top: 8dp;
+	font-size: 22dp;
 	color: #f5b453;
 	white-space: nowrap;
 	overflow: hidden;
@@ -47,20 +47,20 @@
 .detail-rec {
 	box-sizing: border-box;
 	display: inline-block;
-	margin-top: 14px;
-	padding: 6px 16px;
-	font-size: 20px;
+	margin-top: 14dp;
+	padding: 6dp 16dp;
+	font-size: 20dp;
 	font-weight: bold;
-	letter-spacing: 1px;
+	letter-spacing: 1dp;
 	color: #f7c26c;
 	background-color: #f5b4531c;
-	border-radius: 10px;
+	border-radius: 10dp;
 }
 
 .detail-desc {
 	display: block;
-	margin-top: 18px;
-	font-size: 24px;
+	margin-top: 18dp;
+	font-size: 24dp;
 	line-height: 1.45em;
 	color: #aab6cc;
 	overflow: hidden;

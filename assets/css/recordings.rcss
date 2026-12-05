@@ -3,8 +3,8 @@
  */
 
 #recordings {
-	width: 880px;
-	margin-right: 40px;
+	width: 880dp;
+	margin-right: 40dp;
 }
 
 #recdetail {
@@ -16,12 +16,12 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 104px;
-	margin-bottom: 12px;
-	margin-right: 12px;
-	padding: 0px 26px 0px 18px;
+	height: 104dp;
+	margin-bottom: 12dp;
+	margin-right: 12dp;
+	padding: 0dp 26dp 0dp 18dp;
 	background-color: #ffffff07;
-	border-radius: 14px;
+	border-radius: 14dp;
 	cursor: pointer;
 }
 
@@ -33,18 +33,18 @@
 .reclogo {
 	box-sizing: border-box;
 	flex-shrink: 0;
-	width: 120px;
-	height: 68px;
-	margin-right: 24px;
-	padding: 10px 14px;
+	width: 120dp;
+	height: 68dp;
+	margin-right: 24dp;
+	padding: 10dp 14dp;
 	background-color: #ffffff0b;
-	border-radius: 12px;
+	border-radius: 12dp;
 }
 
 .reclogo.empty {
-	padding: 0px;
-	font-size: 32px;
-	line-height: 68px;
+	padding: 0dp;
+	font-size: 32dp;
+	line-height: 68dp;
 	text-align: center;
 	color: #ffffff2e;
 }
@@ -56,13 +56,13 @@
 .recinfo {
 	display: block;
 	flex: 1;
-	margin-right: 18px;
+	margin-right: 18dp;
 	overflow: hidden;
 }
 
 .rectitle {
 	display: block;
-	font-size: 29px;
+	font-size: 29dp;
 	font-weight: bold;
 	color: #e8edf7;
 	white-space: nowrap;
@@ -72,8 +72,8 @@
 
 .recmeta {
 	display: block;
-	margin-top: 4px;
-	font-size: 21px;
+	margin-top: 4dp;
+	font-size: 21dp;
 	color: #8593ab;
 	white-space: nowrap;
 	overflow: hidden;
@@ -83,10 +83,10 @@
 .recstate {
 	box-sizing: border-box;
 	display: block;
-	width: 220px;
-	font-size: 20px;
+	width: 220dp;
+	font-size: 20dp;
 	font-weight: bold;
-	letter-spacing: 1px;
+	letter-spacing: 1dp;
 	text-align: right;
 	color: #6f7b92;
 	white-space: nowrap;
@@ -105,29 +105,29 @@
 .recprogress {
 	display: block;
 	width: 100%;
-	height: 5px;
-	margin-top: 8px;
+	height: 5dp;
+	margin-top: 8dp;
 	background-color: #ffffff12;
-	border-radius: 3px;
+	border-radius: 3dp;
 }
 
 .recprogress .bar {
 	display: block;
-	height: 5px;
+	height: 5dp;
 	decorator: linear-gradient(90deg, #e9a13c 0%, #f7c26c 100%);
-	border-radius: 3px;
+	border-radius: 3dp;
 }
 
 /* Watched to the end at least once. */
 .recwatched {
-	margin-right: 12px;
-	padding: 2px 10px;
-	font-size: 15px;
+	margin-right: 12dp;
+	padding: 2dp 10dp;
+	font-size: 15dp;
 	font-weight: bold;
-	letter-spacing: 2px;
+	letter-spacing: 2dp;
 	color: #7fd1a0;
 	background-color: #7fd1a01f;
-	border-radius: 7px;
+	border-radius: 7dp;
 }
 
 /* Selection: the accent bar while the list has focus. */
@@ -137,7 +137,7 @@
 
 #recordings.active .rec-row.selected {
 	decorator: linear-gradient(90deg, #f7c26c 0%, #e9a13c 100%);
-	box-shadow: #f5b45338 0px 6px 24px 0px;
+	box-shadow: #f5b45338 0dp 6dp 24dp 0dp;
 }
 #recordings.active .rec-row.selected .rectitle,
 #recordings.active .rec-row.selected .chlive {

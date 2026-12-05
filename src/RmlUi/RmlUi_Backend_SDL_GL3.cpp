@@ -379,6 +379,21 @@ bool Backend::ProcessEvents(Rml::Context* context, KeyDownCallback key_down_call
 	gamepad::Update(context);
 #endif
 
+	// tvhp: the UI is laid out for 1920x1080 in dp units. Follow the drawable's
+	// size (3840x2160 at 4K) and scale the dp unit with it.
+	int width = 0, height = 0;
+#if SDL_MAJOR_VERSION >= 3
+	SDL_GetWindowSizeInPixels(data->window, &width, &height);
+#else
+	SDL_GL_GetDrawableSize(data->window, &width, &height);
+#endif
+	if (width > 0 && height > 0)
+	{
+		data->render_interface.SetViewport(width, height);
+		context->SetDimensions({width, height});
+		context->SetDensityIndependentPixelRatio(Rml::Math::Min(width / 1920.f, height / 1080.f));
+	}
+
 	return result;
 }
 

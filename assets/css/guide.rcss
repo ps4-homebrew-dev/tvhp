@@ -16,12 +16,12 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 96px;
-	margin-bottom: 12px;
-	margin-right: 12px;
-	padding: 0px 24px 0px 14px;
+	height: 96dp;
+	margin-bottom: 12dp;
+	margin-right: 12dp;
+	padding: 0dp 24dp 0dp 14dp;
 	background-color: #ffffff07;
-	border-radius: 14px;
+	border-radius: 14dp;
 	cursor: pointer;
 }
 
@@ -33,20 +33,20 @@
 .chlogo {
 	box-sizing: border-box;
 	flex-shrink: 0;
-	width: 120px;
-	height: 68px;
-	margin-right: 22px;
-	padding: 10px 14px;
+	width: 120dp;
+	height: 68dp;
+	margin-right: 22dp;
+	padding: 10dp 14dp;
 	background-color: #ffffff0b;
-	border-radius: 12px;
+	border-radius: 12dp;
 }
 
 /* No logo (yet): the tile holds the channel's number, in its place. */
 .chlogo.number {
-	padding: 0px;
-	font-size: 36px;
+	padding: 0dp;
+	font-size: 36dp;
 	font-weight: bold;
-	line-height: 68px;
+	line-height: 68dp;
 	text-align: center;
 	color: #c5cee0;
 	white-space: nowrap;
@@ -55,9 +55,9 @@
 
 /* Nor a number: a TV. */
 .chlogo.empty {
-	padding: 0px;
-	font-size: 34px;
-	line-height: 68px;
+	padding: 0dp;
+	font-size: 34dp;
+	line-height: 68dp;
 	text-align: center;
 	color: #ffffff2e;
 }
@@ -70,13 +70,13 @@
 .chinfo {
 	display: block;
 	flex: 1;
-	margin-right: 18px;
+	margin-right: 18dp;
 	overflow: hidden;
 }
 
 .chname {
 	display: block;
-	font-size: 30px;
+	font-size: 30dp;
 	font-weight: bold;
 	color: #e8edf7;
 	white-space: nowrap;
@@ -86,16 +86,16 @@
 
 /* On screen now (behind the menus). */
 .chlive {
-	margin-left: 14px;
-	font-size: 26px;
+	margin-left: 14dp;
+	font-size: 26dp;
 	font-weight: normal;
 	color: #ff6b6b;
 }
 
 .chnow {
 	display: block;
-	margin-top: 2px;
-	font-size: 22px;
+	margin-top: 2dp;
+	font-size: 22dp;
 	color: #8593ab;
 	white-space: nowrap;
 	overflow: hidden;
@@ -105,23 +105,23 @@
 .progress {
 	display: block;
 	width: 100%;
-	height: 6px;
-	margin-top: 10px;
+	height: 6dp;
+	margin-top: 10dp;
 	background-color: #ffffff12;
-	border-radius: 3px;
+	border-radius: 3dp;
 }
 
 .progress .bar {
 	display: block;
-	height: 6px;
+	height: 6dp;
 	decorator: linear-gradient(90deg, #e9a13c 0%, #f7c26c 100%);
-	border-radius: 3px;
+	border-radius: 3dp;
 }
 
 .chtime {
 	display: block;
-	width: 170px;
-	font-size: 21px;
+	width: 170dp;
+	font-size: 21dp;
 	text-align: right;
 	color: #6f7b92;
 	white-space: nowrap;
@@ -145,7 +145,7 @@
 /* Selected in the focused channel list: the accent bar. */
 #channels.active .channel-row.selected {
 	decorator: linear-gradient(90deg, #f7c26c 0%, #e9a13c 100%);
-	box-shadow: #f5b45338 0px 6px 24px 0px;
+	box-shadow: #f5b45338 0dp 6dp 24dp 0dp;
 }
 /* Logos are drawn for dark backgrounds: on the amber bar, the tile stays
  * dark. */
@@ -177,12 +177,12 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 76px;
-	margin-bottom: 10px;
-	margin-right: 12px;
-	padding: 0px 22px 0px 22px;
+	height: 76dp;
+	margin-bottom: 10dp;
+	margin-right: 12dp;
+	padding: 0dp 22dp 0dp 22dp;
 	background-color: #ffffff06;
-	border-radius: 12px;
+	border-radius: 12dp;
 	cursor: pointer;
 }
 
@@ -192,8 +192,8 @@
 
 .evtime {
 	display: block;
-	width: 210px;
-	font-size: 24px;
+	width: 210dp;
+	font-size: 24dp;
 	color: #8593ab;
 	white-space: nowrap;
 }
@@ -201,7 +201,7 @@
 .evtitle {
 	display: block;
 	flex: 1;
-	font-size: 26px;
+	font-size: 26dp;
 	color: #c4cddd;
 	white-space: nowrap;
 	overflow: hidden;
@@ -222,14 +222,14 @@
 .evday {
 	box-sizing: border-box;
 	display: inline-block;
-	margin-left: 16px;
-	padding: 5px 13px;
-	font-size: 17px;
+	margin-left: 16dp;
+	padding: 5dp 13dp;
+	font-size: 17dp;
 	font-weight: bold;
-	letter-spacing: 2px;
+	letter-spacing: 2dp;
 	color: #8593ab;
 	background-color: #ffffff0f;
-	border-radius: 8px;
+	border-radius: 8dp;
 	white-space: nowrap;
 }
 
@@ -242,22 +242,22 @@
 .evbadge {
 	box-sizing: border-box;
 	display: inline-block;
-	margin-left: 14px;
+	margin-left: 14dp;
 	white-space: nowrap;
 }
 
 .evbadge.live {
-	padding: 5px 12px;
-	font-size: 17px;
+	padding: 5dp 12dp;
+	font-size: 17dp;
 	font-weight: bold;
-	letter-spacing: 2px;
+	letter-spacing: 2dp;
 	color: #ffffff;
 	background-color: #e04848;
-	border-radius: 8px;
+	border-radius: 8dp;
 }
 
 .evbadge.sched {
-	font-size: 26px;
+	font-size: 26dp;
 	color: #ff8f8f;
 }
 
@@ -268,7 +268,7 @@
 /* Selected in the focused guide: the accent bar, dark text. */
 .epg-row.selected {
 	decorator: linear-gradient(90deg, #f7c26c 0%, #e9a13c 100%);
-	box-shadow: #f5b45338 0px 6px 24px 0px;
+	box-shadow: #f5b45338 0dp 6dp 24dp 0dp;
 }
 .epg-row.selected .evtitle {
 	color: #241604;

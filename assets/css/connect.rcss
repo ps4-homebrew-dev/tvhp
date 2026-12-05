@@ -20,45 +20,45 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	width: 900px;
-	margin-bottom: 40px;
+	width: 900dp;
+	margin-bottom: 40dp;
 }
 
 .brand-icon {
 	box-sizing: border-box;
-	width: 84px;
-	height: 84px;
-	margin-right: 26px;
-	font-size: 48px;
-	line-height: 84px;
+	width: 84dp;
+	height: 84dp;
+	margin-right: 26dp;
+	font-size: 48dp;
+	line-height: 84dp;
 	text-align: center;
 	color: #241604;
 	decorator: linear-gradient(135deg, #f7c26c 0%, #e9a13c 100%);
-	border-radius: 22px;
-	box-shadow: #f5b45340 0px 10px 30px 0px;
+	border-radius: 22dp;
+	box-shadow: #f5b45340 0dp 10dp 30dp 0dp;
 }
 
 .brand-name {
-	font-size: 56px;
+	font-size: 56dp;
 	font-weight: bold;
 	color: #ffffff;
 }
 
 .brand-tag {
-	margin-left: 24px;
-	padding-top: 14px;
-	font-size: 24px;
+	margin-left: 24dp;
+	padding-top: 14dp;
+	font-size: 24dp;
 	color: #8593ab;
 }
 
 #servers {
 	box-sizing: border-box;
-	width: 900px;
-	height: 660px;
-	padding: 24px 24px 18px 24px;
+	width: 900dp;
+	height: 660dp;
+	padding: 24dp 24dp 18dp 24dp;
 	background-color: #ffffff06;
-	border: 1px #ffffff10;
-	border-radius: 24px;
+	border: 1dp #ffffff10;
+	border-radius: 24dp;
 }
 
 .server-row {
@@ -66,12 +66,12 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	height: 96px;
-	margin-bottom: 12px;
-	margin-right: 12px;
-	padding: 0px 26px 0px 16px;
+	height: 96dp;
+	margin-bottom: 12dp;
+	margin-right: 12dp;
+	padding: 0dp 26dp 0dp 16dp;
 	background-color: #ffffff07;
-	border-radius: 16px;
+	border-radius: 16dp;
 	cursor: pointer;
 }
 
@@ -81,15 +81,15 @@
 
 .srvicon {
 	box-sizing: border-box;
-	width: 64px;
-	height: 64px;
-	margin-right: 22px;
-	font-size: 32px;
-	line-height: 64px;
+	width: 64dp;
+	height: 64dp;
+	margin-right: 22dp;
+	font-size: 32dp;
+	line-height: 64dp;
 	text-align: center;
 	color: #f5b453;
 	background-color: #f5b4531a;
-	border-radius: 14px;
+	border-radius: 14dp;
 }
 
 .srvinfo {
@@ -100,7 +100,7 @@
 
 .srvname {
 	display: block;
-	font-size: 30px;
+	font-size: 30dp;
 	font-weight: bold;
 	color: #e8edf7;
 	white-space: nowrap;
@@ -110,8 +110,8 @@
 
 .srvdetail {
 	display: block;
-	margin-top: 4px;
-	font-size: 21px;
+	margin-top: 4dp;
+	font-size: 21dp;
 	color: #8593ab;
 	white-space: nowrap;
 	overflow: hidden;
@@ -121,7 +121,7 @@
 /* "Add a server", after the servers: dashed, as something not there yet. */
 .add-row {
 	background-color: transparent;
-	border: 2px #ffffff1c;
+	border: 2dp #ffffff1c;
 }
 .add-row .srvicon {
 	color: #8593ab;
@@ -133,7 +133,7 @@
 
 /* The way in, on the selected row. */
 .srvgo {
-	font-size: 34px;
+	font-size: 34dp;
 	color: #241604;
 	visibility: hidden;
 }
@@ -144,7 +144,7 @@
 
 #servers.active .server-row.selected {
 	decorator: linear-gradient(90deg, #f7c26c 0%, #e9a13c 100%);
-	box-shadow: #f5b45338 0px 6px 24px 0px;
+	box-shadow: #f5b45338 0dp 6dp 24dp 0dp;
 }
 #servers.active .server-row.selected .srvname {
 	color: #241604;
@@ -167,8 +167,8 @@
 /* Over the list, which shows through blurred. */
 #server-dialog {
 	position: absolute;
-	top: 0px;
-	left: 0px;
+	top: 0dp;
+	left: 0dp;
 	width: 100%;
 	height: 100%;
 	display: flex;
@@ -176,26 +176,26 @@
 	align-items: center;
 	justify-content: center;
 	background-color: #060a14b0;
-	backdrop-filter: blur(14px);
+	backdrop-filter: blur(14dp);
 	z-index: 15;
 	animation: 0.2s cubic-out fade-in;
 }
 
 .dialog-card {
 	box-sizing: border-box;
-	width: 760px;
-	padding: 44px 52px 40px 52px;
+	width: 760dp;
+	padding: 44dp 52dp 40dp 52dp;
 	background-color: #141c2ef5;
-	border: 1px #ffffff1c;
-	border-radius: 26px;
-	box-shadow: #000000a0 0px 24px 70px 0px;
+	border: 1dp #ffffff1c;
+	border-radius: 26dp;
+	box-shadow: #000000a0 0dp 24dp 70dp 0dp;
 	animation: 0.2s cubic-out dialog-in;
 }
 
 .dialog-title {
 	display: block;
-	margin-bottom: 32px;
-	font-size: 40px;
+	margin-bottom: 32dp;
+	font-size: 40dp;
 	font-weight: bold;
 	color: #ffffff;
 }
@@ -204,27 +204,27 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	margin-bottom: 20px;
+	margin-bottom: 20dp;
 }
 
 .field .label {
 	box-sizing: border-box;
 	display: block;
-	width: 210px;
-	margin-right: 18px;
-	padding: 10px 14px;
-	font-size: 18px;
+	width: 210dp;
+	margin-right: 18dp;
+	padding: 10dp 14dp;
+	font-size: 18dp;
 	font-weight: bold;
-	letter-spacing: 3px;
+	letter-spacing: 3dp;
 	color: #8593ab;
-	border: 2px #ffffff00;
-	border-radius: 10px;
+	border: 2dp #ffffff00;
+	border-radius: 10dp;
 	tab-index: auto;
 }
 
 .field .label:focus {
 	color: #f5b453;
-	border: 2px #f5b453;
+	border: 2dp #f5b453;
 	background-color: #f5b45314;
 }
 
@@ -233,20 +233,20 @@ input.text, input.password {
 	display: block;
 	width: auto;
 	flex: 1;
-	padding: 16px 20px;
-	font-size: 28px;
+	padding: 16dp 20dp;
+	font-size: 28dp;
 	color: #e8edf7;
 	background-color: #0b1020;
-	border: 2px #ffffff1c;
-	border-radius: 12px;
+	border: 2dp #ffffff1c;
+	border-radius: 12dp;
 	tab-index: auto;
 	caret-color: #f5b453;
 }
 
 input.text:focus, input.password:focus {
-	border: 2px #f5b453;
+	border: 2dp #f5b453;
 	background-color: #0b1020;
-	box-shadow: #f5b45330 0px 0px 0px 4px;
+	box-shadow: #f5b45330 0dp 0dp 0dp 4dp;
 }
 
 input.text selection, input.password selection {
@@ -258,15 +258,15 @@ button {
 	box-sizing: border-box;
 	display: block;
 	width: 100%;
-	margin-top: 12px;
-	padding: 18px 0px;
-	font-size: 28px;
+	margin-top: 12dp;
+	padding: 18dp 0dp;
+	font-size: 28dp;
 	font-weight: bold;
-	letter-spacing: 1px;
+	letter-spacing: 1dp;
 	text-align: center;
 	color: #e8edf7;
 	background-color: #ffffff12;
-	border-radius: 14px;
+	border-radius: 14dp;
 	tab-index: auto;
 	cursor: pointer;
 }
@@ -274,18 +274,18 @@ button {
 button:focus, button:hover {
 	color: #241604;
 	decorator: linear-gradient(90deg, #f7c26c 0%, #e9a13c 100%);
-	box-shadow: #f5b45340 0px 6px 22px 0px;
+	box-shadow: #f5b45340 0dp 6dp 22dp 0dp;
 }
 
 .dialog-buttons {
 	display: block;
-	margin-top: 18px;
+	margin-top: 18dp;
 }
 
 .dialog-buttons button {
 	display: inline-block;
 	width: 48%;
-	margin-top: 0px;
+	margin-top: 0dp;
 }
 
 .dialog-buttons #btn-save {
@@ -299,8 +299,8 @@ button span {
 #servers .status,
 .dialog-card .status {
 	display: block;
-	margin-top: 20px;
-	font-size: 23px;
+	margin-top: 20dp;
+	font-size: 23dp;
 	text-align: center;
 	color: #ff8f6e;
 }
