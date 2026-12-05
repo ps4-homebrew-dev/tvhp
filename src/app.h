@@ -249,8 +249,6 @@ private:
   void PickSubtitleTrack(const TrackInfo* track); // nullptr = off
   void ApplyPlayerPrefs();
   void SavePlayerPrefs();
-  std::string SleepLabel() const;
-  void UpdateSleepTimer();
 
   // Menus are a blade on the right (Options) or a dialog in the middle (a
   // question to answer first).
@@ -312,8 +310,6 @@ private:
   Rml::String bind_watch_vtrack_;  // "1080p · H.264 · 50fps"
   Rml::String bind_watch_atrack_;  // "Swedish · Dolby Digital · 5.1 · 48 kHz · 448 kbps"
   Rml::String bind_watch_strack_;  // subtitles shown, "" when off
-  Rml::String bind_watch_speed_;   // "1.5×", "" at normal speed
-  Rml::String bind_watch_sleep_;   // "Sleep 25 min", "" when off
   Rml::String bind_watch_next_;    // live TV: "20:00  Bortom paradiset"
 
   bool bind_menu_open_ = false;
@@ -409,8 +405,4 @@ private:
   double position_saved_at_ = 0.0;
   int64_t position_saved_s_ = -1;
 
-  // Sleep timer: when playback stops (Now() seconds, 0 = off), and whether
-  // that is the end of the programme on air.
-  double sleep_at_ = 0.0;
-  bool sleep_end_of_programme_ = false;
 };

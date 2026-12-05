@@ -263,7 +263,8 @@ body.watching #toast.under-clock {
 	color: #ff8f8f;
 }
 
-/* Last row: the badges on the left, the tracks playing on the right. */
+/* Last row: LIVE and what is on next on the left, the tracks playing on
+ * the right. */
 .osd-foot {
 	height: 34dp;
 	margin-top: 12dp;
@@ -288,7 +289,6 @@ body.watching #toast.under-clock {
 }
 
 .osd-track,
-.osd-badge,
 .osd-live {
 	padding: 3dp 12dp;
 	font-size: 22dp;
@@ -303,18 +303,12 @@ body.watching #toast.under-clock {
 	background-color: #ffffff12;
 }
 
-.osd-badge,
 .osd-live {
 	margin-right: 10dp;
 	font-weight: bold;
 }
 
-.osd-badge {
-	color: #241604;
-	background-color: #f5b453;
-}
-
-/* Live TV: what is on next, after the badges, cut short before the tracks. */
+/* Live TV: what is on next, after LIVE, cut short before the tracks. */
 .osd-next {
 	flex: 1;
 	margin-left: 6dp;

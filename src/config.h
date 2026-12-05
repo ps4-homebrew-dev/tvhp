@@ -19,11 +19,8 @@ struct ServerProfile {
   bool Valid() const { return !host.empty(); }
 };
 
-// The playback menu's settings and the languages last picked, kept.
+// The languages last picked, kept.
 struct PlayerPrefs {
-  int fit = 0;               // Player::Fit
-  double audio_delay = 0.0;  // seconds
-  double sub_scale = 1.0;
   std::string audio_lang;    // ISO 639, "" = the stream's default
   std::string sub_lang;      // "" = subtitles off
 };
@@ -32,9 +29,6 @@ struct PlayerPrefs {
 // [server] are the old single-server format's, still read:
 //
 //   last=1
-//   player.fit=0
-//   player.audio_delay=0
-//   player.sub_scale=1
 //   player.alang=swe
 //   player.slang=
 //   [server]

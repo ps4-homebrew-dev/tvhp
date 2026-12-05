@@ -48,7 +48,6 @@ enum : uint64_t {
   kPropVid,
   kPropAid,
   kPropSid,
-  kPropSpeed,
   kPropEof,
 };
 
@@ -462,7 +461,6 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
   mpv_observe_property(mpv_, kPropVid, "vid", MPV_FORMAT_INT64);
   mpv_observe_property(mpv_, kPropAid, "aid", MPV_FORMAT_INT64);
   mpv_observe_property(mpv_, kPropSid, "sid", MPV_FORMAT_INT64);
-  mpv_observe_property(mpv_, kPropSpeed, "speed", MPV_FORMAT_DOUBLE);
   mpv_observe_property(mpv_, kPropEof, "eof-reached", MPV_FORMAT_FLAG);
 
   quitting_ = false;
@@ -524,10 +522,6 @@ void Player::ResetFileState() {
 }
 
 void Player::ResetPerStream(int64_t start_seconds) {
-  Blocking([&] { mpv_set_property_string(mpv_, "speed", "1"); });
-  speed_ = 1.0;
-  Blocking([&] { mpv_set_property_string(mpv_, "sub-delay", "0"); });
-  sub_delay_ = 0.0;
   // "start" applies to every file after it, so it is set for each.
   const std::string start = start_seconds > 0 ? std::to_string(start_seconds) : "none";
   Blocking([&] { mpv_set_property_string(mpv_, "start", start.c_str()); });
@@ -832,10 +826,6 @@ void Player::EventThread() {
         break;
       case kPropSid:
         sub_id_ = (int)PropertyInt(prop, -1); // "no" arrives as no int
-        break;
-      case kPropSpeed:
-        if (prop->format == MPV_FORMAT_DOUBLE && prop->data)
-          speed_ = *static_cast<const double*>(prop->data);
         break;
       case kPropEof:
         eof_ = PropertyFlag(prop);
@@ -1144,13 +1134,6 @@ bool Player::TogglePause() {
   return paused_;
 }
 
-void Player::SetSpeed(double speed) {
-  if (!mpv_ || !active_ || source_ != Source::Recording)
-    return;
-  speed_ = speed; // at once, for the UI
-  mpv_set_property_async(mpv_, 0, "speed", MPV_FORMAT_DOUBLE, &speed);
-}
-
 // ---------------------------------------------------------------------------
 // Tracks (main thread)
 // ---------------------------------------------------------------------------
@@ -1217,34 +1200,6 @@ bool Player::SelectSubtitleTrack(int id) {
 // ---------------------------------------------------------------------------
 // Adjustments (main thread)
 // ---------------------------------------------------------------------------
-
-void Player::SetDouble(const char* name, double value) {
-  if (mpv_)
-    mpv_set_property_async(mpv_, 0, name, MPV_FORMAT_DOUBLE, &value);
-}
-
-void Player::SetFit(Fit fit) {
-  fit_ = fit;
-  if (!mpv_)
-    return;
-  Blocking([&] { mpv_set_property_string(mpv_, "keepaspect", fit == Fit::Stretch ? "no" : "yes"); });
-  SetDouble("panscan", fit == Fit::Fill ? 1.0 : 0.0);
-}
-
-void Player::SetAudioDelay(double seconds) {
-  audio_delay_ = seconds;
-  SetDouble("audio-delay", seconds);
-}
-
-void Player::SetSubtitleDelay(double seconds) {
-  sub_delay_ = seconds;
-  SetDouble("sub-delay", seconds);
-}
-
-void Player::SetSubtitleScale(double scale) {
-  sub_scale_ = scale;
-  SetDouble("sub-scale", scale);
-}
 
 void Player::SetPreferredLanguages(const std::string& audio, const std::string& subs) {
   if (!mpv_)

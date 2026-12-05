@@ -235,9 +235,8 @@
 		<!-- The info bar, low along the bottom. Its top edge is the timeline:
 		     the programme on air, or the recording's position with a knob and,
 		     while seeking, how far. Beside the logo three rows: what is on and
-		     when; where and what it is about; then the badges (LIVE, speed,
-		     sleep) and what is on next on the left, and the tracks playing on
-		     the right. -->
+		     when; where and what it is about; then LIVE and what is on next
+		     on the left, and the tracks playing on the right. -->
 		<div id="osd" data-if="watching && fullscreen && info_visible">
 			<div class="osd-edge">
 				<div class="osd-played" data-style-width="watch_progress"/>
@@ -272,8 +271,6 @@
 					<div class="osd-row osd-foot">
 						<div class="osd-badges">
 							<span class="osd-live" data-if="!watch_recorded">LIVE</span>
-							<span class="osd-badge" data-if="watch_speed != ''">{{watch_speed}}</span>
-							<span class="osd-badge" data-if="watch_sleep != ''">{{watch_sleep}}</span>
 							<span class="osd-next" data-if="watch_next != ''"><span class="osd-next-label">NEXT</span>{{watch_next}}</span>
 						</div>
 						<div class="osd-tracks">

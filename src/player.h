@@ -95,24 +95,8 @@ public:
   void SetPaused(bool paused);
   bool TogglePause(); // the new state
   bool IsPaused() const { return paused_; }
-  // 1.0 = normal; back to that for every stream.
-  void SetSpeed(double speed);
-  double Speed() const { return speed_.load(); }
 
-  // --- Adjustments ---------------------------------------------------------
-  // For the room, so they stay from stream to stream; except the subtitle
-  // delay, which is one recording's.
-  enum class Fit { Fit, Fill, Stretch, Count };
-  void SetFit(Fit fit);
-  Fit GetFit() const { return fit_; }
-  // Seconds; positive = later.
-  void SetAudioDelay(double seconds);
-  double AudioDelay() const { return audio_delay_; }
-  void SetSubtitleDelay(double seconds);
-  double SubtitleDelay() const { return sub_delay_; }
-  // 1.0 = normal.
-  void SetSubtitleScale(double scale);
-  double SubtitleScale() const { return sub_scale_; }
+  // --- Languages -----------------------------------------------------------
   // mpv's alang/slang ("swe,eng"; "" = the stream's choice), from the next
   // stream on. Subtitles in a preferred language come on by themselves.
   void SetPreferredLanguages(const std::string& audio, const std::string& subs);
@@ -146,7 +130,6 @@ private:
   void ResetFileState();
   // Before a stream: undoes what the last one left set.
   void ResetPerStream(int64_t start_seconds);
-  void SetDouble(const char* name, double value);
   // Runs a libmpv call that waits for the core, serving mpv meanwhile.
   void Blocking(const std::function<void()>& call);
 
@@ -193,7 +176,6 @@ private:
   std::atomic<int64_t> position_us_{-1};
   std::atomic<int64_t> duration_us_{-1};
   std::atomic<bool> duration_unreliable_{false};
-  std::atomic<double> speed_{1.0};
   std::atomic<int> video_id_{-1};
   std::atomic<int> audio_id_{-1};
   // Someone chose the audio track in this stream: UpdateTracks() leaves it.
@@ -208,12 +190,6 @@ private:
   // The last mpv message, not printed again while it repeats.
   std::string log_repeat_text_;
   int log_repeats_ = 0;
-
-  // Adjustments (main thread).
-  Fit fit_ = Fit::Fit;
-  double audio_delay_ = 0.0;
-  double sub_delay_ = 0.0;
-  double sub_scale_ = 1.0;
 
   mutable std::mutex status_mutex_;
   std::string status_;

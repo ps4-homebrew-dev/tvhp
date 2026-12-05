@@ -193,8 +193,6 @@ bool App::SetupDataModel(Rml::Context* context, std::string& error) {
   ctor.Bind("watch_vtrack", &bind_watch_vtrack_);
   ctor.Bind("watch_atrack", &bind_watch_atrack_);
   ctor.Bind("watch_strack", &bind_watch_strack_);
-  ctor.Bind("watch_speed", &bind_watch_speed_);
-  ctor.Bind("watch_sleep", &bind_watch_sleep_);
   ctor.Bind("watch_next", &bind_watch_next_);
   ctor.Bind("menu_open", &bind_menu_open_);
   ctor.Bind("menu_dialog", &bind_menu_dialog_);
@@ -426,7 +424,6 @@ void App::Update() {
 	  SaveRecordingPosition();
 	}
     }
-  UpdateSleepTimer();
   if (zap_channel_id_ && Now() >= zap_at_)
     ZapNow();
 

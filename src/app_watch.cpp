@@ -1,8 +1,7 @@
-// Watching a channel or a recording: the info bar, the transport, the
-// playback menu and the sleep timer, as in jtplay. Tvheadend keeps the
+// Watching a channel or a recording: the info bar, the transport and the
+// playback menu, as in jtplay. Tvheadend keeps the
 // resume positions, so every client of the server shares them.
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <ctime>
 
@@ -18,49 +17,17 @@ using namespace textfmt;
 
 namespace {
 
-constexpr double kSpeeds[] = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0};
-constexpr int kSpeedCount = (int)(sizeof(kSpeeds) / sizeof(kSpeeds[0]));
-
-// Sleep timer choices, minutes; -1 = at the end of the programme on air.
-constexpr int kSleepChoices[] = {0, 15, 30, 45, 60, 90, 120, -1};
-constexpr int kSleepChoiceCount = (int)(sizeof(kSleepChoices) / sizeof(kSleepChoices[0]));
-
 // Seek steps, seconds, as presses in one direction follow each other.
 constexpr int64_t kSeekSteps[] = {10, 10, 10, 30, 30, 30, 60, 60, 120, 300};
 constexpr int kSeekStepCount = (int)(sizeof(kSeekSteps) / sizeof(kSeekSteps[0]));
 // How long after a press the next one still belongs to the run.
 constexpr double kSeekRunSec = 1.5;
 
-const char* FitName(Player::Fit fit) {
-  switch (fit) {
-  case Player::Fit::Fill:    return "Fill (crop)";
-  case Player::Fit::Stretch: return "Stretch";
-  default:                   return "Fit";
-  }
-}
-
-// "+0.15 s", "0 s".
-std::string DelayLabel(double seconds) {
-  if (std::fabs(seconds) < 0.0005)
-    return "0 s";
-  char buf[32];
-  std::snprintf(buf, sizeof(buf), "%+.2f s", seconds);
-  return buf;
-}
-
-std::string SpeedLabel(double speed) {
-  char buf[16];
-  std::snprintf(buf, sizeof(buf), "%g×", speed);
-  return buf;
-}
-
-// "Ends at 21:40", at this speed; only for something longer than a few
-// minutes.
-std::string EndsAt(int64_t pos, int64_t dur, double speed) {
-  if (pos < 0 || dur < 5 * 60 * 1000000LL || pos >= dur || speed <= 0.0)
+// "Ends at 21:40"; only for something longer than a few minutes.
+std::string EndsAt(int64_t pos, int64_t dur) {
+  if (pos < 0 || dur < 5 * 60 * 1000000LL || pos >= dur)
     return {};
-  const std::time_t end =
-    (std::time_t)tvclock::Now() + (std::time_t)((double)(dur - pos) / 1e6 / speed);
+  const std::time_t end = (std::time_t)tvclock::Now() + (std::time_t)((dur - pos) / 1000000);
   std::tm tm = {};
   localtime_r(&end, &tm);
   char buf[32];
@@ -109,19 +76,6 @@ void App::PlayChannel(uint32_t channel_id)
     }
   playing_channel_id_ = channel_id;
   playing_dvr_id_ = 0;
-  // "End of programme" follows the zap.
-  if (sleep_end_of_programme_)
-    {
-      const HtspClient::NowNext nn = client_.GetNowNext(channel_id);
-      const time_t now = (time_t)tvclock::Now();
-      if (nn.has_now && nn.now.stop > now)
-	sleep_at_ = Now() + (double)(nn.now.stop - now);
-      else
-	{
-	  sleep_at_ = 0.0;
-	  sleep_end_of_programme_ = false;
-	}
-    }
   EnterWatch();
 }
 
@@ -183,11 +137,6 @@ void App::StartRecording(uint32_t dvr_id, int64_t start_seconds)
   playing_channel_id_ = 0;
   position_saved_s_ = start_seconds;
   position_saved_at_ = Now();
-  if (sleep_end_of_programme_)
-    {
-      sleep_at_ = 0.0;
-      sleep_end_of_programme_ = false;
-    }
   EnterWatch();
   if (start_seconds > 0)
     ShowToast("Resumed at " + FmtPosition(start_seconds * 1000000), icon::kResume);
@@ -200,15 +149,8 @@ void App::StopPlayback()
     SaveRecordingPosition();
   if (player_)
     player_->Stop(client_);
-  const bool was_playing = playing_channel_id_ || playing_dvr_id_;
   playing_channel_id_ = 0;
   playing_dvr_id_ = 0;
-  // A sleep timer is for this viewing, not the next.
-  if (was_playing)
-    {
-      sleep_at_ = 0.0;
-      sleep_end_of_programme_ = false;
-    }
   ExitWatch();
   Set(bind_player_status_, player_ ? Rml::String(player_->StatusText()) : Rml::String(),
       "player_status");
@@ -403,7 +345,7 @@ void App::UpdateWatchOverlay()
 	dur_text = "/ " + FmtPosition(dur);
       progress = Percent(pos, dur);
       if (player_->DurationReliable())
-	ends = EndsAt(pos, dur, player_->Speed());
+	ends = EndsAt(pos, dur);
 
       // The seek bubble (240 dp, watch.rcss) over the playhead, kept on the
       // 1920 dp bar.
@@ -476,7 +418,7 @@ void App::UpdateWatchOverlay()
       player_ && !zap_channel_id_ ? Rml::String(player_->StatusText()) : Rml::String(),
       "player_status");
 
-  Rml::String vtrack, atrack, strack, speed;
+  Rml::String vtrack, atrack, strack;
   // The tracks are the channel playing's, not the one being changed to.
   if (player_ && !zap_channel_id_)
     {
@@ -486,15 +428,10 @@ void App::UpdateWatchOverlay()
       for (const TrackInfo& t : player_->SubtitleTracks())
 	if (t.id == sid)
 	  strack = "Subtitles: " + t.label;
-      if (recorded && std::fabs(player_->Speed() - 1.0) >= 0.01)
-	speed = SpeedLabel(player_->Speed());
     }
   Set(bind_watch_vtrack_, vtrack, "watch_vtrack");
   Set(bind_watch_atrack_, atrack, "watch_atrack");
   Set(bind_watch_strack_, strack, "watch_strack");
-  Set(bind_watch_speed_, speed, "watch_speed");
-  Set(bind_watch_sleep_, sleep_at_ > 0 ? Rml::String("Sleep: " + SleepLabel()) : Rml::String(),
-      "watch_sleep");
   Set(bind_watch_paused_, player_ && player_->IsPaused(), "watch_paused");
 }
 
@@ -606,49 +543,16 @@ void App::CycleSubtitleTrack(int direction)
 void App::ApplyPlayerPrefs()
 {
   const PlayerPrefs& prefs = config_.Player();
-  player_->SetFit((Player::Fit)std::clamp(prefs.fit, 0, (int)Player::Fit::Count - 1));
-  player_->SetAudioDelay(prefs.audio_delay);
-  player_->SetSubtitleScale(prefs.sub_scale);
   player_->SetPreferredLanguages(prefs.audio_lang, prefs.sub_lang);
 }
 
 void App::SavePlayerPrefs()
 {
-  PlayerPrefs& prefs = config_.Player();
-  prefs.fit = (int)player_->GetFit();
-  prefs.audio_delay = player_->AudioDelay();
-  prefs.sub_scale = player_->SubtitleScale();
+  const PlayerPrefs& prefs = config_.Player();
   // The languages apply from the next stream.
   player_->SetPreferredLanguages(prefs.audio_lang, prefs.sub_lang);
   if (!config_.Save(config_path_))
     std::fprintf(stderr, "Unable to save %s\n", config_path_.c_str());
-}
-
-// ---------------------------------------------------------------------------
-// Sleep timer
-// ---------------------------------------------------------------------------
-
-std::string App::SleepLabel() const
-{
-  if (sleep_at_ <= 0)
-    return "Off";
-  const int minutes = std::max(1, (int)std::ceil((sleep_at_ - Now()) / 60.0));
-  if (sleep_end_of_programme_)
-    return "End of programme (" + std::to_string(minutes) + " min)";
-  return std::to_string(minutes) + " min left";
-}
-
-void App::UpdateSleepTimer()
-{
-  if (sleep_at_ <= 0 || Now() < sleep_at_)
-    return;
-  sleep_at_ = 0.0;
-  sleep_end_of_programme_ = false;
-  if (bind_watching_)
-    {
-      StopPlayback();
-      ShowToast("Sleep timer: playback stopped", icon::kSleep);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -681,76 +585,6 @@ void App::OpenWatchMenu()
 	},
 	[this](int d) { CycleSubtitleTrack(d < 0 ? -1 : +1); }});
     }
-  if (player_->CanSeek())
-    {
-      items.push_back({"Speed",
-	[this] { return SpeedLabel(player_->Speed()); },
-	[this](int d) {
-	  int i = 0;
-	  while (i < kSpeedCount - 1 && kSpeeds[i] < player_->Speed() - 0.01)
-	    i++;
-	  i = d == 0 ? (i + 1) % kSpeedCount : std::clamp(i + (d < 0 ? -1 : 1), 0, kSpeedCount - 1);
-	  player_->SetSpeed(kSpeeds[i]);
-	}});
-    }
-  items.push_back({"Picture",
-    [this] { return std::string(FitName(player_->GetFit())); },
-    [this](int d) {
-      const int n = (int)Player::Fit::Count;
-      player_->SetFit((Player::Fit)(((int)player_->GetFit() + (d < 0 ? n - 1 : 1)) % n));
-      SavePlayerPrefs();
-    }});
-  if (!player_->SubtitleTracks().empty())
-    {
-      if (recorded)
-	{
-	  items.push_back({"Subtitle delay",
-	    [this] { return DelayLabel(player_->SubtitleDelay()); },
-	    [this](int d) {
-	      player_->SetSubtitleDelay(d == 0 ? 0.0 : player_->SubtitleDelay() + (d < 0 ? -0.1 : 0.1));
-	    }});
-	}
-      items.push_back({"Subtitle size",
-	[this] { return std::to_string((int)std::lround(player_->SubtitleScale() * 100)) + "%"; },
-	[this](int d) {
-	  const double scale = d == 0 ? 1.0 : player_->SubtitleScale() + (d < 0 ? -0.1 : 0.1);
-	  player_->SetSubtitleScale(std::clamp(scale, 0.5, 2.5));
-	  SavePlayerPrefs();
-	}});
-    }
-  items.push_back({"Audio delay",
-    [this] { return DelayLabel(player_->AudioDelay()); },
-    [this](int d) {
-      player_->SetAudioDelay(d == 0 ? 0.0 : player_->AudioDelay() + (d < 0 ? -0.05 : 0.05));
-      SavePlayerPrefs();
-    }});
-  items.push_back({"Sleep timer",
-    [this] { return SleepLabel(); },
-    [this, recorded](int d) {
-      // "End of programme" is for live TV; a recording ends anyway.
-      const HtspClient::NowNext nn = recorded ? HtspClient::NowNext()
-					      : client_.GetNowNext(playing_channel_id_);
-      const time_t now = (time_t)tvclock::Now();
-      const bool can_end = nn.has_now && nn.now.stop > now;
-      const int count = can_end ? kSleepChoiceCount : kSleepChoiceCount - 1;
-      int i = 0;
-      if (sleep_end_of_programme_)
-	i = kSleepChoiceCount - 1;
-      else if (sleep_at_ > 0)
-	{
-	  const double left = (sleep_at_ - Now()) / 60.0;
-	  i = 1;
-	  while (i < kSleepChoiceCount - 2 && kSleepChoices[i] < left - 0.5)
-	    i++;
-	}
-      i = std::min(i, count - 1);
-      i = (i + (d < 0 ? count - 1 : 1)) % count;
-      sleep_end_of_programme_ = kSleepChoices[i] < 0;
-      if (sleep_end_of_programme_)
-	sleep_at_ = Now() + (double)(nn.now.stop - now);
-      else
-	sleep_at_ = kSleepChoices[i] > 0 ? Now() + kSleepChoices[i] * 60.0 : 0.0;
-    }});
   items.push_back({"Stop", nullptr, [this](int) { StopPlayback(); }});
   ShowMenu(recorded ? "Playback" : "Live TV", std::move(items), false);
 }

@@ -89,13 +89,8 @@ void ServerConfig::Load(const std::string& path)
       if (key.compare(0, 7, "player.") == 0)
 	{
 	  const std::string name = key.substr(7);
-	  if (name == "fit")
-	    player_.fit = std::clamp(std::atoi(val.c_str()), 0, 2);
-	  else if (name == "audio_delay")
-	    player_.audio_delay = std::clamp(std::atof(val.c_str()), -10.0, 10.0);
-	  else if (name == "sub_scale")
-	    player_.sub_scale = std::clamp(std::atof(val.c_str()), 0.5, 2.5);
-	  else if (name == "alang")
+	  // (Others, from older versions, are ignored.)
+	  if (name == "alang")
 	    player_.audio_lang = val;
 	  else if (name == "slang")
 	    player_.sub_lang = val;
@@ -150,10 +145,7 @@ bool ServerConfig::Save(const std::string& path) const
 
   f << "# tvhp saved servers. Passwords are stored in the clear.\n";
   f << "last=" << last_used_ << "\n";
-  f << "player.fit=" << player_.fit << "\n"
-    << "player.audio_delay=" << player_.audio_delay << "\n"
-    << "player.sub_scale=" << player_.sub_scale << "\n"
-    << "player.alang=" << player_.audio_lang << "\n"
+  f << "player.alang=" << player_.audio_lang << "\n"
     << "player.slang=" << player_.sub_lang << "\n";
   for (const ServerProfile& p : servers_)
     {

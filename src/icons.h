@@ -16,7 +16,6 @@ inline constexpr const char* kResume = "";        // circle-play
 inline constexpr const char* kStop = "";          // circle-stop
 inline constexpr const char* kForward = "";       // fast-forward
 inline constexpr const char* kFilm = "";          // film
-inline constexpr const char* kSleep = "";         // moon
 inline constexpr const char* kPause = "";         // pause
 inline constexpr const char* kPlay = "";          // play
 inline constexpr const char* kRewind = "";        // rewind
