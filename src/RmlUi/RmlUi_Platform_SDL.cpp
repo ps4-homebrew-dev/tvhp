@@ -112,22 +112,15 @@ void SystemInterface_SDL::GetClipboardText(Rml::String& text)
 void SystemInterface_SDL::ActivateKeyboard(Rml::Vector2f caret_position, float line_height)
 {
 	// tvhp: a text field taking the focus starts no text input: on a console
-	// that opens the on-screen keyboard. The app starts it when OK is pressed
-	// on a field (Backend::StartTextInput()).
+	// that opens the on-screen keyboard. The app starts and stops it
+	// (Backend::StartTextInput()).
 	(void)caret_position;
 	(void)line_height;
 }
 
 void SystemInterface_SDL::DeactivateKeyboard()
 {
-	if (window)
-	{
-#if SDL_MAJOR_VERSION >= 3
-		SDL_StopTextInput(window);
-#else
-		SDL_StopTextInput();
-#endif
-	}
+	// tvhp: nor does losing it stop text input (Backend::StopTextInput()).
 }
 
 bool RmlSDL::InputEventHandler(Rml::Context* context, SDL_Window* window, SDL_Event& ev)
@@ -217,7 +210,9 @@ bool RmlSDL::InputEventHandler(Rml::Context* context, SDL_Window* window, SDL_Ev
 	case event_key_down:
 	{
 		result = context->ProcessKeyDown(ConvertKey(GetKey(ev)), GetKeyModifierState());
-		if (GetKey(ev) == SDLK_RETURN || GetKey(ev) == SDLK_KP_ENTER)
+		// tvhp: not when the key was handled (it would replace a field's
+		// selected text with nothing).
+		if (result && (GetKey(ev) == SDLK_RETURN || GetKey(ev) == SDLK_KP_ENTER))
 			result &= context->ProcessTextInput('\n');
 	}
 	break;

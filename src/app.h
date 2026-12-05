@@ -140,9 +140,9 @@ private:
   void OpenServerMenu();
   int CurrentFormRow(int* button) const;
   void FocusFormRow(int row, int button);
-  // OK on a field: types into it, on the on-screen keyboard (the field
-  // cleared, given its text back if the keyboard is cancelled) or a real
-  // one (the text selected, so typing replaces it).
+  // OK on a field with an on-screen keyboard: the keyboard for it, the field
+  // cleared (given its text back if the keyboard is cancelled). A real
+  // keyboard types into the field with the focus without it.
   void EditFormField(int row);
   void EndFormEdit(bool keep);
   void PollFormEdit(); // every frame: the on-screen keyboard closed?

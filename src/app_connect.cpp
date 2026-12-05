@@ -15,8 +15,10 @@ using namespace appdetail;
 
 namespace {
   // The dialog's rows: the text fields, then Save and Cancel. Up/down go from
-  // row to row, left/right between the buttons. OK on a field types into
-  // it: only then does the keyboard come up.
+  // row to row, left/right between the buttons. With an on-screen keyboard
+  // (a console), OK on a field brings it up: it covers the screen, so not
+  // on every field passed on the way. With a real keyboard, the field with
+  // the focus takes what is typed, and Enter goes on to the next.
   struct FormField { const char* input; const char* var; }; // var: data-value
   constexpr FormField kFormFields[] = {
     {"in-name", "name"},
@@ -29,12 +31,13 @@ namespace {
   constexpr int kFormRowCount = kButtonRow + 1;
   constexpr const char* kButtons[] = {"btn-save", "btn-cancel"};
 
-  // The on-screen keyboard closed without its text: how long to wait for the
-  // Return that follows it (held back until its release, see
-  // gamepad::HoldOk) before taking it as cancelled. And after typing, how
-  // long OK is ignored, so that the press that closed the keyboard, should
-  // it come through too, does not open it again.
-  constexpr double kKeyboardReturnSec = 0.5;
+  // The on-screen keyboard closed without text: how long the Return it sends
+  // when confirmed (an emptied field) may take to come, held back until its
+  // release (gamepad::HoldOk), a frame or two. Later, it was cancelled, and
+  // the next OK is someone's. And after typing, how long OK is ignored, so
+  // that the press that closed the keyboard, should it come through too,
+  // does not open it again.
+  constexpr double kKeyboardReturnSec = 0.2;
   constexpr double kKeyboardOkQuietSec = 0.5;
 }
 
@@ -106,14 +109,16 @@ void App::OpenServerDialog(bool add_new) {
   model_.DirtyVariable("dialog_title");
   model_.DirtyVariable("status");
 
-  if (Rml::Element* el = document_->GetElementById(kFormFields[0].input))
-    el->Focus();
+  FocusFormRow(0, 0);
+  if (!Backend::HasScreenKeyboard())
+    Backend::StartTextInput(); // until the dialog closes
 }
 
 void App::CloseServerDialog() {
   if (bind_dialog_.empty())
     return;
   EndFormEdit(true);
+  Backend::StopTextInput();
 
   bind_dialog_.clear();
   bind_dialog_title_.clear();
@@ -297,8 +302,15 @@ void App::FocusFormRow(int row, int button)
 {
   row = std::clamp(row, 0, kFormRowCount - 1);
   const char* id = row == kButtonRow ? kButtons[std::clamp(button, 0, 1)] : kFormFields[row].input;
-  if (Rml::Element* el = document_->GetElementById(id))
-    el->Focus();
+  Rml::Element* el = document_->GetElementById(id);
+  if (!el)
+    return;
+  el->Focus();
+  // A real keyboard types straight in: the text selected, so it is
+  // replaced, as when tabbing into a field.
+  if (row != kButtonRow && !Backend::HasScreenKeyboard())
+    if (auto* input = dynamic_cast<Rml::ElementFormControlInput*>(el))
+      input->Select();
 }
 
 // A row's field's text in the data model.
@@ -317,9 +329,8 @@ void App::SetFormValue(int row, const Rml::String& text)
     }
 }
 
-// With the on-screen keyboard the field is cleared first: the keyboard
-// starts empty, and its text goes in the field's place. With a real
-// keyboard the text is selected, so typing replaces it.
+// The on-screen keyboard for a field. The field is cleared first: the
+// keyboard starts empty, and its text goes in the field's place.
 void App::EditFormField(int row)
 {
   EndFormEdit(true);
@@ -332,11 +343,7 @@ void App::EditFormField(int row)
   edit_old_ = *value;
   edit_closed_at_ = 0.0;
   edit_text_count_ = Backend::TextInputCount();
-  if (Backend::HasScreenKeyboard())
-    SetFormValue(row, "");
-  else if (auto* input = dynamic_cast<Rml::ElementFormControlInput*>(
-	       document_->GetElementById(kFormFields[row].input)))
-    input->Select();
+  SetFormValue(row, "");
   Backend::StartTextInput();
 }
 
@@ -348,7 +355,7 @@ void App::EndFormEdit(bool keep)
   const int row = edit_row_;
   edit_row_ = -1;
   edit_ended_at_ = Now();
-  Backend::StopTextInput();
+  Backend::StopTextInput(); // the on-screen keyboard's
   if (!keep)
     SetFormValue(row, edit_old_);
 }
@@ -357,7 +364,7 @@ void App::EndFormEdit(bool keep)
 // cancelled.
 void App::PollFormEdit()
 {
-  if (edit_row_ < 0 || !Backend::HasScreenKeyboard() || Backend::ScreenKeyboardShown())
+  if (edit_row_ < 0 || Backend::ScreenKeyboardShown())
     return;
   if (Backend::TextInputCount() != edit_text_count_)
     {
@@ -405,34 +412,28 @@ void App::HandleKeyConnect(Rml::Event& event, int key)
 
   const bool ok = key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER;
 
-  // Typing into a field.
+  // The on-screen keyboard is up: it has the controller, and nothing here
+  // is ours. Closed, the Return after its text (none for an emptied field)
+  // says it was confirmed; any other key, that it was cancelled, and goes
+  // on as usual.
   if (edit_row_ >= 0)
     {
-      // The on-screen keyboard has the controller: nothing here is ours
-      // until it closes, when the Return after its text (none for an empty
-      // field) says it was confirmed.
-      if (Backend::HasScreenKeyboard())
+      if (Backend::ScreenKeyboardShown())
 	{
-	  if (ok && !Backend::ScreenKeyboardShown())
-	    EndFormEdit(true);
 	  event.StopPropagation();
 	  return;
 	}
-      // A real keyboard: Return keeps what was typed, Escape gives the old
-      // text back, up and down keep it and move on; the rest is the field's.
-      if (ok || key == Rml::Input::KI_ESCAPE)
+      if (ok)
 	{
-	  EndFormEdit(ok);
+	  EndFormEdit(true);
 	  event.StopPropagation();
 	  return;
 	}
-      if (key != Rml::Input::KI_UP && key != Rml::Input::KI_DOWN)
-	return;
-      EndFormEdit(true);
+      EndFormEdit(false);
     }
 
   // The press that closed the on-screen keyboard, if it comes through.
-  if (ok && Backend::HasScreenKeyboard() && Now() - edit_ended_at_ < kKeyboardOkQuietSec)
+  if (ok && Now() - edit_ended_at_ < kKeyboardOkQuietSec)
     {
       event.StopPropagation();
       return;
@@ -467,7 +468,10 @@ void App::HandleKeyConnect(Rml::Event& event, int key)
     case Rml::Input::KI_NUMPADENTER:
       if (row < 0 || row == kButtonRow)
 	return; // Enter clicks the button
-      EditFormField(row);
+      if (Backend::HasScreenKeyboard())
+	EditFormField(row);
+      else
+	FocusFormRow(row + 1, 0); // on to the next field, then Save
       break;
     default:
       return;
