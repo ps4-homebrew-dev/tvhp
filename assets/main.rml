@@ -232,16 +232,18 @@
 		<!-- A paused recording, Kodi style. -->
 		<div id="pause-badge" data-if="watching && fullscreen && watch_paused && !menu_open">&#xE132;</div>
 
-		<!-- The info bar. Its top edge is the timeline: the programme on air,
-		     or the recording's position with a knob and, while seeking, how
-		     far. -->
+		<!-- The info bar, low along the bottom. Its top edge is the timeline:
+		     the programme on air, or the recording's position with a knob and,
+		     while seeking, how far. Beside the logo three rows: what is on and
+		     when; where and what it is about; then the badges (LIVE, speed,
+		     sleep) on the left and the tracks playing on the right. -->
 		<div id="osd" data-if="watching && fullscreen && info_visible">
 			<div class="osd-edge">
 				<div class="osd-played" data-style-width="watch_progress"/>
 				<div class="osd-knob" data-if="watch_recorded" data-style-left="watch_progress"/>
 				<div class="osd-seek" data-if="watch_seek != ''" data-style-left="watch_seek_at">{{watch_seek}}</div>
 			</div>
-			<div class="osd-row">
+			<div class="osd-body">
 				<div class="osd-logo" data-if="!watch_recorded && watch_icon != 'none'">
 					<div class="osd-logo-img" data-style-decorator="watch_icon"/>
 				</div>
@@ -249,27 +251,41 @@
 				<div class="osd-glyph" data-if="!watch_recorded && watch_icon == 'none' && watch_num == ''">&#xE195;</div>
 				<div class="osd-glyph" data-if="watch_recorded && watch_paused">&#xE132;</div>
 				<div class="osd-glyph" data-if="watch_recorded && !watch_paused">&#xE140;</div>
-				<div class="osd-main">
-					<div class="osd-title">{{watch_name}}</div>
-					<!-- Fixed heights, empty or not: the bar keeps its size. -->
-					<div class="osd-desc">{{watch_now}}</div>
-					<div class="osd-tracks">
-						<span class="osd-track" data-if="watch_vtrack != ''">{{watch_vtrack}}</span>
-						<span class="osd-track" data-if="watch_atrack != ''">{{watch_atrack}}</span>
-						<span class="osd-track" data-if="watch_strack != ''">{{watch_strack}}</span>
-						<span class="osd-track badge" data-if="watch_speed != ''">{{watch_speed}}</span>
-						<span class="osd-track badge" data-if="watch_sleep != ''">{{watch_sleep}}</span>
+				<!-- Fixed heights, empty or not: the bar keeps its size. -->
+				<div class="osd-rows">
+					<div class="osd-row">
+						<div class="osd-title">{{watch_name}}</div>
+						<div class="osd-time">
+							<span>{{watch_time}}</span>
+							<span class="osd-dur" data-if="watch_dur != ''">{{watch_dur}}</span>
+						</div>
 					</div>
-				</div>
-				<div class="osd-side">
-					<div class="osd-time">
-						<span>{{watch_time}}</span>
+					<div class="osd-row osd-meta-row">
+						<div class="osd-meta">
+							<span class="osd-where" data-if="watch_where != ''">{{watch_where}}</span>
+							<span class="osd-desc">{{watch_desc}}</span>
+						</div>
+						<div class="osd-status" data-if="player_status != ''">{{player_status}}</div>
+						<div class="osd-ends" data-if="player_status == '' && watch_ends != ''">{{watch_ends}}</div>
 					</div>
-					<div class="osd-ends" data-if="watch_ends != ''">{{watch_ends}}</div>
-					<div class="osd-status" data-if="player_status != ''">{{player_status}}</div>
+					<div class="osd-row osd-foot">
+						<div class="osd-badges">
+							<span class="osd-live" data-if="!watch_recorded">LIVE</span>
+							<span class="osd-badge" data-if="watch_speed != ''">{{watch_speed}}</span>
+							<span class="osd-badge" data-if="watch_sleep != ''">{{watch_sleep}}</span>
+						</div>
+						<div class="osd-tracks">
+							<span class="osd-track" data-if="watch_vtrack != ''">{{watch_vtrack}}</span>
+							<span class="osd-track" data-if="watch_atrack != ''">{{watch_atrack}}</span>
+							<span class="osd-track" data-if="watch_strack != ''">{{watch_strack}}</span>
+						</div>
+					</div>
 				</div>
 			</div>
 		</div>
+
+		<!-- The time, in the corner while the info bar is up. -->
+		<div id="osd-clock" data-if="watching && fullscreen && info_visible">{{clock}}</div>
 
 		<!-- Menus: a blade on the right, or (menu_dialog) a question in the
 		     middle. Left/right change a setting, cross acts, circle closes. -->
@@ -289,7 +305,7 @@
 			</div>
 		</div>
 
-		<div id="toast" data-if="toast != ''">
+		<div id="toast" data-if="toast != ''" data-class-under-clock="watching && fullscreen && info_visible">
 			<span class="toast-icon" data-if="toast_icon != ''">{{toast_icon}}</span>
 			<span class="toast-text">{{toast}}</span>
 		</div>

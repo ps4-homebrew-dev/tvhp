@@ -180,8 +180,10 @@ bool App::SetupDataModel(Rml::Context* context, std::string& error) {
   ctor.Bind("watching", &bind_watching_);
   ctor.Bind("info_visible", &bind_info_visible_);
   ctor.Bind("watch_name", &bind_watch_name_);
-  ctor.Bind("watch_now", &bind_watch_now_);
+  ctor.Bind("watch_where", &bind_watch_where_);
+  ctor.Bind("watch_desc", &bind_watch_desc_);
   ctor.Bind("watch_time", &bind_watch_time_);
+  ctor.Bind("watch_dur", &bind_watch_dur_);
   ctor.Bind("watch_progress", &bind_watch_progress_);
   ctor.Bind("watch_recorded", &bind_watch_recorded_);
   ctor.Bind("watch_paused", &bind_watch_paused_);

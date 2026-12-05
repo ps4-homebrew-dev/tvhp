@@ -308,9 +308,25 @@ void App::HideWatchInfo()
 // Info bar
 // ---------------------------------------------------------------------------
 
+// One line about a programme for the info bar: its subtitle, else what the
+// guide says of it.
+static std::string OneLine(const std::string& title, const std::string& subtitle,
+                           const std::string& summary, const std::string& description)
+{
+  std::string out;
+  if (!subtitle.empty() && subtitle != title)
+    out = subtitle;
+  else
+    out = !summary.empty() ? summary : description;
+  for (char& c : out)
+    if (c == '\n' || c == '\r')
+      c = ' ';
+  return out;
+}
+
 void App::UpdateWatchOverlay()
 {
-  Rml::String num, name, now_title, now_time, progress = "0%", ends;
+  Rml::String num, name, where, desc, now_time, dur_text, progress = "0%", ends;
   const bool recorded = player_ && player_->IsRecordingPlayback();
 
   if (recorded)
@@ -319,9 +335,12 @@ void App::UpdateWatchOverlay()
       if (client_.GetDvrEntry(playing_dvr_id_, &entry))
 	{
 	  name = entry.title.empty() ? "Recording" : entry.title;
-	  now_title = entry.channel_name;
-	  if (!entry.subtitle.empty() && entry.subtitle != entry.title)
-	    now_title += (now_title.empty() ? "" : "  ·  ") + entry.subtitle;
+	  where = entry.channel_name;
+	  desc = FmtEpisode(entry.season, entry.episode);
+	  const std::string line =
+	    OneLine(entry.title, entry.subtitle, entry.summary, entry.description);
+	  if (!line.empty())
+	    desc += (desc.empty() ? "" : " · ") + line;
 	}
       else
 	{
@@ -330,13 +349,15 @@ void App::UpdateWatchOverlay()
 
       const int64_t pos = player_->PositionUs();
       const int64_t dur = player_->DurationUs();
-      now_time = FmtPosition(pos) + (dur > 0 ? " / " + FmtPosition(dur) : "");
+      now_time = FmtPosition(pos);
+      if (dur > 0)
+	dur_text = "/ " + FmtPosition(dur);
       progress = Percent(pos, dur);
       if (player_->DurationReliable())
 	ends = EndsAt(pos, dur, player_->Speed());
 
-      // The seek bubble (240 px, watch.rcss) over the playhead, kept on the
-      // 1920 px bar.
+      // The seek bubble (240 dp, watch.rcss) over the playhead, kept on the
+      // 1920 dp bar.
       if (Now() <= seek_bubble_until_ && dur > 0)
 	{
 	  const double half = 120.0 * 100.0 / 1920.0;
@@ -365,7 +386,10 @@ void App::UpdateWatchOverlay()
 	  const HtspClient::NowNext nn = client_.GetNowNext(ch->id);
 	  if (nn.has_now)
 	    {
-	      now_title = nn.now.title;
+	      // The programme on top, the channel under it.
+	      name = nn.now.title.empty() ? ch->name : nn.now.title;
+	      where = (num.empty() ? "" : num + " · ") + ch->name;
+	      desc = OneLine(nn.now.title, nn.now.subtitle, nn.now.summary, nn.now.description);
 	      now_time = FmtRange(nn.now.start, nn.now.stop);
 	      const time_t now = (time_t)tvclock::Now();
 	      if (nn.now.stop > nn.now.start)
@@ -381,8 +405,10 @@ void App::UpdateWatchOverlay()
 					     : IconDecorator(playing_channel_id_),
       "watch_icon");
   Set(bind_watch_name_, name, "watch_name");
-  Set(bind_watch_now_, now_title, "watch_now");
+  Set(bind_watch_where_, where, "watch_where");
+  Set(bind_watch_desc_, desc, "watch_desc");
   Set(bind_watch_time_, now_time, "watch_time");
+  Set(bind_watch_dur_, dur_text, "watch_dur");
   Set(bind_watch_progress_, progress, "watch_progress");
   Set(bind_watch_ends_, ends, "watch_ends");
   Set(bind_player_status_, player_ ? Rml::String(player_->StatusText()) : Rml::String(), "player_status");
@@ -390,8 +416,8 @@ void App::UpdateWatchOverlay()
   Rml::String vtrack, atrack, strack, speed;
   if (player_)
     {
-      vtrack = player_->CurrentVideoLabel();
-      atrack = player_->CurrentAudioLabel();
+      vtrack = player_->CurrentVideoLabel(true);
+      atrack = player_->CurrentAudioLabel(true);
       const int sid = player_->CurrentSubtitleStream();
       for (const TrackInfo& t : player_->SubtitleTracks())
 	if (t.id == sid)

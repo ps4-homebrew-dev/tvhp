@@ -34,6 +34,7 @@ struct TrackInfo {
   int id = -1;       // mpv track id, stable while the stream is open
   std::string label; // "eng · Dolby Digital · 5.1", "1080p · H.264"
   std::string lang;  // ISO 639 as the stream says it, "" when it doesn't
+  std::string detail; // "50fps", "48 kHz · 192 kbps"; "" when unknown
 };
 
 // Threads:
@@ -118,11 +119,12 @@ public:
 
   // --- Tracks ---------------------------------------------------------------
   // "" when there is none.
-  std::string CurrentVideoLabel() const;
+  // 'detailed': with the frame rate, sample rate and bitrate (the info bar).
+  std::string CurrentVideoLabel(bool detailed = false) const;
 
   std::vector<TrackInfo> AudioTracks() const;
   int CurrentAudioStream() const { return audio_id_.load(); }
-  std::string CurrentAudioLabel() const;
+  std::string CurrentAudioLabel(bool detailed = false) const;
   bool SelectAudioTrack(int id);
 
   std::vector<TrackInfo> SubtitleTracks() const;

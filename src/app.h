@@ -276,17 +276,19 @@ private:
   bool bind_watching_ = false;     // something plays (full screen or behind)
   bool bind_fullscreen_ = false;   // ... full screen, the menus hidden
   bool bind_info_visible_ = false; // the info bar (hides by itself)
-  Rml::String bind_watch_name_;
-  Rml::String bind_watch_now_;
-  Rml::String bind_watch_time_;
+  Rml::String bind_watch_name_;   // the programme on air, or the recording
+  Rml::String bind_watch_where_;  // "7 · Sjuan HD", the recording's channel
+  Rml::String bind_watch_desc_;   // one line about it
+  Rml::String bind_watch_time_;   // "19:00 – 20:00", or the position
+  Rml::String bind_watch_dur_;    // a recording's "/ 45:00"
   Rml::String bind_watch_progress_ = "0%"; // data-style-width; never empty
   bool bind_watch_recorded_ = false;       // playing a recording, not live
   bool bind_watch_paused_ = false;
   Rml::String bind_watch_ends_;    // "Ends at 21:40"
   Rml::String bind_watch_seek_;    // seek bubble: "» +2:30"
   Rml::String bind_watch_seek_at_ = "0%"; // where it sits on the bar
-  Rml::String bind_watch_vtrack_;  // "1080p · H.264"
-  Rml::String bind_watch_atrack_;  // "Swedish · Dolby Digital · 5.1"
+  Rml::String bind_watch_vtrack_;  // "1080p · H.264 · 50fps"
+  Rml::String bind_watch_atrack_;  // "Swedish · Dolby Digital · 5.1 · 48 kHz · 448 kbps"
   Rml::String bind_watch_strack_;  // subtitles shown, "" when off
   Rml::String bind_watch_speed_;   // "1.5×", "" at normal speed
   Rml::String bind_watch_sleep_;   // "Sleep 25 min", "" when off

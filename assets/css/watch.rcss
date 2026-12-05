@@ -43,6 +43,10 @@ body.behind #main-view {
 body.watching #toast {
 	top: 56dp;
 }
+/* ... under the clock while the info bar has it up. */
+body.watching #toast.under-clock {
+	top: 132dp;
+}
 
 /* ------------------------------------------------------------------ */
 /* OSD bar                                                            */
@@ -55,8 +59,8 @@ body.watching #toast {
 	right: 0dp;
 	bottom: 0dp;
 	box-sizing: border-box;
-	padding: 40dp 72dp 44dp 72dp;
-	decorator: linear-gradient(180deg, #0a0e18e0 0%, #0a0e18f5 100%);
+	padding: 28dp 48dp 30dp 48dp;
+	background-color: #0a0e18f2;
 	animation: 0.2s cubic-out osd-in;
 }
 
@@ -83,6 +87,9 @@ body.watching #toast {
 	height: 8dp;
 	decorator: linear-gradient(90deg, #e09a37 0%, #f5b453 100%);
 	box-shadow: #f5b45380 0dp 0dp 14dp 0dp;
+	/* Never of no width (at 0%): RmlUi before 96fda45 (October 2026)
+	   trips over the shadow of an element with no area. */
+	min-width: 1dp;
 }
 
 .osd-knob {
@@ -115,24 +122,25 @@ body.watching #toast {
 	box-shadow: #00000080 0dp 8dp 24dp 0dp;
 }
 
-.osd-row {
+/* The logo (or a glyph) as tall as the three rows beside it, which take
+ * the rest of the bar. */
+.osd-body {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 }
 
-/* Live TV: the channel's logo, or a TV symbol while there is none; a
+/* Live TV: the channel's logo, or its number, or a TV symbol; a
  * recording: playing or paused. */
 .osd-logo {
-	position: relative;
 	box-sizing: border-box;
 	flex-shrink: 0;
-	width: 200dp;
-	height: 100dp;
-	margin-right: 36dp;
-	padding: 12dp 18dp;
+	width: 232dp;
+	height: 124dp;
+	margin-right: 32dp;
+	padding: 16dp 24dp;
 	background-color: #ffffff12;
-	border-radius: 20dp;
+	border-radius: 16dp;
 }
 
 .osd-logo-img {
@@ -143,36 +151,44 @@ body.watching #toast {
 .osd-glyph {
 	box-sizing: border-box;
 	flex-shrink: 0;
-	width: 120dp;
-	height: 100dp;
-	margin-right: 36dp;
-	font-size: 54dp;
-	line-height: 100dp;
+	width: 124dp;
+	height: 124dp;
+	margin-right: 32dp;
+	font-size: 58dp;
+	line-height: 124dp;
 	text-align: center;
 	color: #ffffff;
 	background-color: #ffffff12;
-	border-radius: 20dp;
+	border-radius: 16dp;
 }
 
 /* A channel without a logo: its number, as wide as a logo, so the title
  * stays put from channel to channel. */
 .osd-number {
-	width: 200dp;
-	font-size: 48dp;
+	width: 232dp;
+	font-size: 52dp;
 	font-weight: bold;
 	white-space: nowrap;
 	overflow: hidden;
 }
 
-.osd-main {
-	display: flex;
-	flex-direction: column;
+.osd-rows {
 	flex: 1;
 	overflow: hidden;
 }
 
+.osd-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 46dp;
+}
+
+/* First row: what is on, and when or how far. */
 .osd-title {
-	font-size: 42dp;
+	flex: 1;
+	font-size: 38dp;
+	line-height: 46dp;
 	font-weight: bold;
 	color: #ffffff;
 	white-space: nowrap;
@@ -180,77 +196,141 @@ body.watching #toast {
 	text-overflow: ellipsis;
 }
 
-/* Fixed heights: the bar keeps its size while these are empty. */
-.osd-desc {
-	flex-shrink: 0;
-	height: 31dp;
-	margin-top: 4dp;
-	font-size: 26dp;
-	color: #aab6cc;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.osd-tracks {
-	display: flex;
-	flex-direction: row;
-	flex-shrink: 0;
-	height: 31dp; /* one .osd-track */
-	margin-top: 14dp;
-	white-space: nowrap;
-	overflow: hidden;
-}
-
-.osd-track {
-	margin-right: 12dp;
-	padding: 4dp 14dp;
-	font-size: 19dp;
-	color: #aab6cc;
-	background-color: #ffffff12;
-	border-radius: 8dp;
-	white-space: nowrap;
-}
-
-.osd-track.badge {
-	color: #241604;
-	background-color: #f5b453;
-	font-weight: bold;
-}
-
-.osd-side {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	flex-shrink: 0;
-	margin-left: 48dp;
-}
-
-/* "22:04 / 45:00", or the programme's "20:00 - 21:30". */
+/* "19:00 – 20:30", or "12:34 / 45:00": where we are, large; the length
+ * quieter. */
 .osd-time {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
+	flex-shrink: 0;
+	margin-left: 48dp;
 	font-size: 36dp;
+	line-height: 46dp;
 	font-weight: bold;
 	color: #ffffff;
 	white-space: nowrap;
 }
 
+.osd-dur {
+	margin-left: 12dp;
+	font-weight: normal;
+	color: #8593ab;
+}
 
-/* "Ends at 21:40", under the time. */
-.osd-ends {
-	margin-top: 6dp;
-	font-size: 22dp;
+/* Second row: the channel (or the recording's), then what it is about, cut
+ * short where the line ends; on the right, under the time, when it ends or
+ * what is wrong. */
+.osd-meta-row {
+	height: 32dp;
+	margin-top: 2dp;
+}
+
+.osd-meta {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	font-size: 24dp;
+	line-height: 32dp;
+	color: #8593ab;
+	white-space: nowrap;
+	overflow: hidden;
+}
+
+.osd-where {
+	flex-shrink: 0;
+	margin-right: 24dp;
+	font-weight: bold;
+	color: #f5b453;
+}
+
+.osd-desc {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.osd-ends,
+.osd-status {
+	flex-shrink: 0;
+	margin-left: 32dp;
+	font-size: 24dp;
+	line-height: 32dp;
 	color: #aab6cc;
 	white-space: nowrap;
 }
 
 .osd-status {
-	margin-top: 6dp;
-	font-size: 21dp;
 	color: #ff8f8f;
+}
+
+/* Last row: the badges on the left, the tracks playing on the right. */
+.osd-foot {
+	height: 34dp;
+	margin-top: 12dp;
+}
+
+.osd-badges {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1;
 	white-space: nowrap;
+	overflow: hidden;
+}
+
+.osd-tracks {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	margin-left: 24dp;
+	white-space: nowrap;
+}
+
+.osd-track,
+.osd-badge,
+.osd-live {
+	padding: 3dp 12dp;
+	font-size: 22dp;
+	line-height: 28dp;
+	border-radius: 6dp;
+	white-space: nowrap;
+}
+
+.osd-track {
+	margin-left: 10dp;
+	color: #aab6cc;
+	background-color: #ffffff12;
+}
+
+.osd-badge,
+.osd-live {
+	margin-right: 10dp;
+	font-weight: bold;
+}
+
+.osd-badge {
+	color: #241604;
+	background-color: #f5b453;
+}
+
+.osd-live {
+	padding-right: 9dp; /* the letter spacing pads the right already */
+	letter-spacing: 3dp;
+	color: #ffffff;
+	background-color: #e04848;
+}
+
+/* The time, top right while the bar is up, where the menus have it. */
+#osd-clock {
+	z-index: 5;
+	position: absolute;
+	top: 32dp;
+	right: 64dp;
+	font-size: 46dp;
+	font-weight: bold;
+	color: #e8edf7;
+	font-effect: shadow(2dp 2dp #000000b0);
 }
 
 

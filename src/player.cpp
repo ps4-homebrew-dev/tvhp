@@ -131,6 +131,42 @@ std::string ResolutionName(int64_t width, int64_t height) {
   return "SD";
 }
 
+// "50fps", "23.976fps", "29.97fps".
+std::string FrameRateName(double fps) {
+  if (!(fps > 0) || fps > 1000)
+    return {};
+  char text[32];
+  if (std::fabs(fps - std::round(fps)) < 0.01) {
+    std::snprintf(text, sizeof(text), "%dfps", (int)std::lround(fps));
+    return text;
+  }
+  std::snprintf(text, sizeof(text), "%.3f", fps);
+  std::string s = text;
+  s.erase(s.find_last_not_of('0') + 1);
+  return s + "fps";
+}
+
+// "48 kHz", "44.1 kHz".
+std::string SampleRateName(int64_t hz) {
+  if (hz <= 0)
+    return {};
+  char text[32];
+  std::snprintf(text, sizeof(text), "%g kHz", hz / 1000.0);
+  return text;
+}
+
+// "192 kbps", "1.5 Mbps".
+std::string BitrateName(int64_t bps) {
+  if (bps <= 0)
+    return {};
+  char text[32];
+  if (bps < 999500)
+    std::snprintf(text, sizeof(text), "%lld kbps", (long long)((bps + 500) / 1000));
+  else
+    std::snprintf(text, sizeof(text), "%.1f Mbps", bps / 1000000.0);
+  return text;
+}
+
 // "Mono", "Stereo", "5.1".
 std::string ChannelsName(const std::string& layout) {
   if (layout.empty())
@@ -809,7 +845,8 @@ void Player::EventThread() {
 }
 
 // Labels like "Swedish · Dolby Digital · 5.1", "English · Audio description
-// · AAC · Stereo", "1080p · H.264", "Finnish · Hard of hearing · DVB".
+// · AAC · Stereo", "1080p · H.264", "Finnish · Hard of hearing · DVB"; details
+// like "50fps", "48 kHz · 192 kbps".
 void Player::UpdateTracks(const mpv_node* list) {
   std::vector<TrackInfo> video, audio, subs;
 
@@ -828,6 +865,12 @@ void Player::UpdateTracks(const mpv_node* list) {
       auto append = [&label](const std::string& part) {
         if (!part.empty())
           label += (label.empty() ? "" : " · ") + part;
+      };
+      // For the info bar only; the menus and notices keep to the label.
+      std::string detail;
+      auto add_detail = [&detail](const std::string& part) {
+        if (!part.empty())
+          detail += (detail.empty() ? "" : " · ") + part;
       };
       std::string lang = NodeString(MapGet(track, "lang"));
       if (lang == "und")
@@ -849,6 +892,9 @@ void Player::UpdateTracks(const mpv_node* list) {
         append(ResolutionName(NodeInt(MapGet(track, "demux-w"), 0),
                               NodeInt(MapGet(track, "demux-h"), 0)));
         append(codec);
+        const mpv_node* fps = MapGet(track, "demux-fps");
+        if (fps && fps->format == MPV_FORMAT_DOUBLE)
+          add_detail(FrameRateName(fps->u.double_));
       } else {
         append(codec);
         // A layout the container doesn't name comes out as "unknownN".
@@ -858,6 +904,9 @@ void Player::UpdateTracks(const mpv_node* list) {
           channels = n == 1 ? "mono" : n == 2 ? "stereo" : n > 0 ? std::to_string(n) + "ch" : "";
         }
         append(ChannelsName(channels));
+        add_detail(SampleRateName(NodeInt(MapGet(track, "demux-samplerate"), 0)));
+        // Where the stream says.
+        add_detail(BitrateName(NodeInt(MapGet(track, "demux-bitrate"), 0)));
       }
 
       std::vector<TrackInfo>& into = is_sub ? subs : is_video ? video : audio;
@@ -865,6 +914,7 @@ void Player::UpdateTracks(const mpv_node* list) {
       t.id = (int)NodeInt(MapGet(track, "id"), -1);
       t.label = label.empty() ? "Track " + std::to_string(into.size() + 1) : label;
       t.lang = lang;
+      t.detail = std::move(detail);
       into.push_back(std::move(t));
     }
   }
@@ -1048,12 +1098,12 @@ void Player::SetSpeed(double speed) {
 // Tracks (main thread)
 // ---------------------------------------------------------------------------
 
-std::string Player::CurrentVideoLabel() const {
+std::string Player::CurrentVideoLabel(bool detailed) const {
   const int id = video_id_;
   std::lock_guard<std::mutex> lock(tracks_mutex_);
   for (const TrackInfo& t : video_tracks_)
     if (t.id == id)
-      return t.label;
+      return detailed && !t.detail.empty() ? t.label + " · " + t.detail : t.label;
   return {};
 }
 
@@ -1062,12 +1112,12 @@ std::vector<TrackInfo> Player::AudioTracks() const {
   return audio_tracks_;
 }
 
-std::string Player::CurrentAudioLabel() const {
+std::string Player::CurrentAudioLabel(bool detailed) const {
   const int id = audio_id_;
   std::lock_guard<std::mutex> lock(tracks_mutex_);
   for (const TrackInfo& t : audio_tracks_)
     if (t.id == id)
-      return t.label;
+      return detailed && !t.detail.empty() ? t.label + " · " + t.detail : t.label;
   return {};
 }
 
