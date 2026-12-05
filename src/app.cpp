@@ -347,6 +347,9 @@ void App::SetSection(Section section) {
 }
 
 void App::Update() {
+  if (player_)
+    player_->ServeRenderer();
+
   PollConnectState();
 
   {

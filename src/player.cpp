@@ -307,6 +307,13 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     {"input-vo-keyboard", "no", false},
     {"osd-level", "0", false},
     {"hwdec", "no", false},
+#if defined(__ORBIS__)
+    // H.264 and HEVC on the console's hardware decoder (FFmpeg's
+    // h264_videodec2, hevc_videodec2), writing straight into the renderer's
+    // buffers (direct rendering; mpv turns it off by itself on zink).
+    {"vd", "h264_videodec2,hevc_videodec2", false},
+    {"vd-lavc-dr", "yes", false},
+#endif
     {"audio-display", "no", false},
     // A subtitle language picked by hand means subtitles on, even where the
     // sound is in that language too.
@@ -364,11 +371,16 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
 
   mpv_opengl_init_params gl_init = {};
   gl_init.get_proc_address = GetProcAddress;
+  // Direct rendering needs advanced control. mpv then asks this thread for
+  // picture buffers, so it may never wait for the mpv core: see Blocking().
+  int advanced_control = 1;
   mpv_render_param params[] = {
     {MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_OPENGL)},
     {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl_init},
+    {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced_control},
     {MPV_RENDER_PARAM_INVALID, nullptr},
   };
+  render_thread_ = std::this_thread::get_id();
   rc = mpv_render_context_create(&render_, mpv_, params);
   if (rc < 0) {
     error = std::string("mpv's OpenGL renderer: ") + mpv_error_string(rc);
@@ -409,8 +421,10 @@ void Player::Shutdown() {
   }
   quitting_ = true;
   mpv_wakeup(mpv_);
-  if (event_thread_.joinable())
-    event_thread_.join();
+  Blocking([this] {
+    if (event_thread_.joinable())
+      event_thread_.join();
+  });
   // The renderer goes first, while the GL context is still current.
   if (render_)
     mpv_render_context_free(render_);
@@ -447,18 +461,18 @@ void Player::ResetFileState() {
 }
 
 void Player::ResetPerStream(int64_t start_seconds) {
-  mpv_set_property_string(mpv_, "speed", "1");
+  Blocking([&] { mpv_set_property_string(mpv_, "speed", "1"); });
   speed_ = 1.0;
-  mpv_set_property_string(mpv_, "sub-delay", "0");
+  Blocking([&] { mpv_set_property_string(mpv_, "sub-delay", "0"); });
   sub_delay_ = 0.0;
   // "start" applies to every file after it, so it is set for each.
   const std::string start = start_seconds > 0 ? std::to_string(start_seconds) : "none";
-  mpv_set_property_string(mpv_, "start", start.c_str());
+  Blocking([&] { mpv_set_property_string(mpv_, "start", start.c_str()); });
 }
 
 void Player::LoadFile(const std::string& url, const char* options) {
   // A file that played to its end was left paused there (keep-open).
-  mpv_set_property_string(mpv_, "pause", "no");
+  Blocking([&] { mpv_set_property_string(mpv_, "pause", "no"); });
   // loadfile <url> <flags> [<index>] <options>; the index came with mpv
   // 0.38. Safe from any thread.
 #if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 3)
@@ -644,7 +658,7 @@ void Player::Stop(HtspClient& client) {
   }
   if (mpv_) {
     const char* stop[] = {"stop", nullptr};
-    mpv_command(mpv_, stop);
+    Blocking([&] { mpv_command(mpv_, stop); });
   }
 
   if (was == Source::Live) {
@@ -847,6 +861,31 @@ void Player::UpdateTracks(const mpv_node* list) {
 // Main thread
 // ---------------------------------------------------------------------------
 
+void Player::ServeRenderer() {
+  if (render_)
+    mpv_render_context_update(render_);
+}
+
+void Player::Blocking(const std::function<void()>& call) {
+  // Off the render thread a call may simply wait.
+  if (!render_ || std::this_thread::get_id() != render_thread_) {
+    call();
+    return;
+  }
+  // On it, the core may be waiting for this thread while the call waits for
+  // the core: the call gets a thread of its own, and this one serves mpv.
+  std::atomic<bool> done{false};
+  std::thread caller([&] {
+    call();
+    done = true;
+  });
+  while (!done) {
+    mpv_render_context_update(render_);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  caller.join();
+}
+
 void Player::RenderVideo(int width, int height) {
   // From the loadfile on, not from when it has loaded: mpv gives up on a
   // renderer that does not take the first frame within 200 ms.
@@ -967,7 +1006,7 @@ bool Player::SelectSubtitleTrack(int id) {
       return false;
   }
   const std::string value = id >= 0 ? std::to_string(id) : "no";
-  mpv_set_property_string(mpv_, "sid", value.c_str());
+  Blocking([&] { mpv_set_property_string(mpv_, "sid", value.c_str()); });
   sub_id_ = id;
   return true;
 }
@@ -985,7 +1024,7 @@ void Player::SetFit(Fit fit) {
   fit_ = fit;
   if (!mpv_)
     return;
-  mpv_set_property_string(mpv_, "keepaspect", fit == Fit::Stretch ? "no" : "yes");
+  Blocking([&] { mpv_set_property_string(mpv_, "keepaspect", fit == Fit::Stretch ? "no" : "yes"); });
   SetDouble("panscan", fit == Fit::Fill ? 1.0 : 0.0);
 }
 
@@ -1007,6 +1046,6 @@ void Player::SetSubtitleScale(double scale) {
 void Player::SetPreferredLanguages(const std::string& audio, const std::string& subs) {
   if (!mpv_)
     return;
-  mpv_set_property_string(mpv_, "alang", audio.c_str());
-  mpv_set_property_string(mpv_, "slang", subs.c_str());
+  Blocking([&] { mpv_set_property_string(mpv_, "alang", audio.c_str()); });
+  Blocking([&] { mpv_set_property_string(mpv_, "slang", subs.c_str()); });
 }

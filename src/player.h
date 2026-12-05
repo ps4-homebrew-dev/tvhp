@@ -14,6 +14,7 @@
 #define PLAYER_H
 
 #include <atomic>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -69,6 +70,10 @@ public:
 
   // Every frame, before the UI: the video into framebuffer 0.
   void RenderVideo(int width, int height);
+
+  // Main thread, every frame, video or not: answers what mpv asks of the
+  // render thread (picture buffers for the decoders).
+  void ServeRenderer();
 
   // "Tuning...", the server's last word on the stream, why playback failed;
   // "" while all is well.
@@ -137,10 +142,13 @@ private:
   // Before a stream: undoes what the last one left set.
   void ResetPerStream(int64_t start_seconds);
   void SetDouble(const char* name, double value);
+  // Runs a libmpv call that waits for the core, serving mpv meanwhile.
+  void Blocking(const std::function<void()>& call);
 
   mpv_handle* mpv_ = nullptr;
   mpv_render_context* render_ = nullptr;
   std::thread event_thread_;
+  std::thread::id render_thread_;
   std::atomic<bool> quitting_{false};
 
   std::atomic<bool> active_{false};
