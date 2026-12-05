@@ -80,6 +80,19 @@ if(ORBIS)
                         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                         OUTPUT_VARIABLE TVHP_TAG OUTPUT_STRIP_TRAILING_WHITESPACE
                         ERROR_QUIET)
+        # Configured again when a tag comes or HEAD moves, so a build after
+        # tagging is named after the tag.
+        execute_process(COMMAND git rev-parse --absolute-git-dir
+                        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+                        OUTPUT_VARIABLE git_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+                        ERROR_QUIET)
+        if(git_dir)
+            foreach(ref HEAD refs/tags packed-refs)
+                if(EXISTS ${git_dir}/${ref})
+                    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${git_dir}/${ref})
+                endif()
+            endforeach()
+        endif()
     endif()
     # The package is named after it too: tvhp-v0.08.pkg.
     set(major 0)

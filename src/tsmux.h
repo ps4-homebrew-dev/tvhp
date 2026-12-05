@@ -58,6 +58,13 @@ private:
   // Timestamps start near zero, so the 33-bit clock does not wrap.
   int64_t base_us_ = INT64_MIN;
   std::vector<int64_t> last_dts_; // per stream, to drop going back
+  std::vector<int64_t> last_dur_; // per stream, its last packet's duration
+  // Discontinuities: how far each stream's timestamps are moved back
+  // (they jump in each stream at its own moment, the audio often later),
+  // and the shift the latest jump called for, which every stream then takes,
+  // so that video and audio stay as they were to each other.
+  std::vector<int64_t> shift_us_;
+  int64_t jump_shift_us_ = 0;
 
   // --- bytes for mpv ------------------------------------------------------
   std::mutex mutex_;

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 extern "C" {
@@ -28,7 +29,10 @@ constexpr int64_t kStartUs = 1000000;
 // A jump this far is a discontinuity (a splice), not jitter: the timeline
 // carries on from where it was.
 constexpr int64_t kJumpUs = 5000000;
+// A packet's duration where the stream gives none.
 constexpr int64_t kJumpStepUs = 40000;
+// A stream's jump this close to the latest one's is that same jump.
+constexpr int64_t kJumpMatchUs = 1000000;
 
 constexpr AVRational kMicroseconds = {1, 1000000};
 
@@ -67,6 +71,9 @@ void TsMux::FreeMuxer() {
   }
   streams_.clear();
   last_dts_.clear();
+  last_dur_.clear();
+  shift_us_.clear();
+  jump_shift_us_ = 0;
   base_us_ = INT64_MIN;
 }
 
@@ -176,6 +183,8 @@ std::string TsMux::Start(const std::vector<HtspStreamInfo>& streams) {
     return {};
   }
   last_dts_.assign(fmt_->nb_streams, INT64_MIN);
+  last_dur_.assign(fmt_->nb_streams, 0);
+  shift_us_.assign(fmt_->nb_streams, 0);
 
   std::string desc = video_desc;
   if (!audio_desc.empty())
@@ -207,21 +216,32 @@ void TsMux::Write(const HtspMuxPacket& in) {
     base_us_ = std::min(dts, pts != INT64_MIN ? pts : dts);
   }
   const int64_t last = last_dts_[index];
+  // Subtitles go by the latest jump: video and audio find it.
+  int64_t& shift = sparse ? jump_shift_us_ : shift_us_[index];
   if (last != INT64_MIN && !sparse) {
-    const int64_t rel = dts - base_us_ + kStartUs;
+    const int64_t rel = dts - base_us_ - shift + kStartUs;
     if (rel < last - kJumpUs || rel > last + kJumpUs) {
-      std::fprintf(stderr, "tsmux: timestamp discontinuity (%+.1f s), re-basing\n",
-                   (rel - last) / 1e6);
-      base_us_ += rel - (last + kJumpStepUs);
+      // The stream carries on from its last packet; the same jump found
+      // in another stream already has its shift.
+      const int64_t step = last_dur_[index] > 0 ? last_dur_[index] : kJumpStepUs;
+      const int64_t wanted = shift + rel - (last + step);
+      if (std::llabs(wanted - jump_shift_us_) <= kJumpMatchUs) {
+        shift = jump_shift_us_;
+      } else {
+        std::fprintf(stderr, "tsmux: timestamp discontinuity (%+.1f s), carrying on\n",
+                     (rel - last) / 1e6);
+        shift = jump_shift_us_ = wanted;
+      }
     }
   }
-  dts = dts - base_us_ + kStartUs;
-  pts = pts != INT64_MIN ? pts - base_us_ + kStartUs : dts;
+  dts = dts - base_us_ - shift + kStartUs;
+  pts = pts != INT64_MIN ? pts - base_us_ - shift + kStartUs : dts;
   if (dts < 0 || pts < dts)
     return;
   if (last != INT64_MIN && dts <= last)
     return;
   last_dts_[index] = dts;
+  last_dur_[index] = in.duration;
 
   AVPacket* pkt = av_packet_alloc();
   if (!pkt)

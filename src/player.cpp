@@ -394,17 +394,12 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     mpv_set_option_string(mpv_, "sub-bold", "yes");
   }
 
-#if defined(__ORBIS__)
-  // Frames paced to the display's refresh (ReportSwap() says when the screen
-  // flips), the audio resampled slightly to keep up. With A/V sync instead,
-  // 60 fps video on a 60 Hz screen drops frames in runs as the clocks drift.
-  // Video far from the refresh rate (50 fps on 60 Hz) keeps A/V sync.
-  SDL_DisplayMode mode = {};
-  const int refresh =
-    SDL_GetCurrentDisplayMode(0, &mode) == 0 && mode.refresh_rate > 0 ? mode.refresh_rate : 60;
-  mpv_set_option_string(mpv_, "video-sync", "display-resample");
-  mpv_set_option_string(mpv_, "display-fps-override", std::to_string(refresh).c_str());
-#endif
+  // Video follows the audio clock (mpv's default video-sync=audio), as a TV
+  // box does. Display sync (video-sync=display-resample) paces frames to the
+  // screen and bends the audio to follow, but only by 0.125%: a screen at
+  // 59.94 Hz taken for 60 already uses most of that, and frames the GPU
+  // misses at 4K take the rest, so the sound drifted away over time.
+  // ReportSwap() still tells mpv of every flip, for TVHP_MPV tests of it.
 
   // More options, for testing: TVHP_MPV="hwdec=auto-safe alang=eng".
   if (const char* extra = std::getenv("TVHP_MPV")) {
