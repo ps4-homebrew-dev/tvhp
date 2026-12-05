@@ -75,6 +75,9 @@ public:
   // render thread (picture buffers for the decoders).
   void ServeRenderer();
 
+  // Main thread, after each buffer swap: mpv paces its frames by these.
+  void ReportSwap();
+
   // "Tuning...", the server's last word on the stream, why playback failed;
   // "" while all is well.
   std::string StatusText() const;
@@ -144,6 +147,17 @@ private:
   void SetDouble(const char* name, double value);
   // Runs a libmpv call that waits for the core, serving mpv meanwhile.
   void Blocking(const std::function<void()>& call);
+
+  // RenderVideo()'s: mpv draws into 'target' (0: the window).
+  bool RenderTo(unsigned target, int width, int height);
+  // The last frame, kept between mpv's frames; false where there is none.
+  bool EnsureVideoTarget(int width, int height);
+  void ReleaseVideoTarget();
+  unsigned video_fbo_ = 0;
+  unsigned video_tex_ = 0;
+  int video_w_ = 0;
+  int video_h_ = 0;
+  bool video_frame_ready_ = false;
 
   mpv_handle* mpv_ = nullptr;
   mpv_render_context* render_ = nullptr;

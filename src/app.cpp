@@ -479,6 +479,12 @@ void App::Update() {
     }
 }
 
+void App::FramePresented()
+{
+  if (player_)
+    player_->ReportSwap();
+}
+
 void App::RenderVideo(int width, int height)
 {
   if (player_)

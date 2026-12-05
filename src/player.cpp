@@ -16,6 +16,8 @@
 #include <mpv/render_gl.h>
 #include <mpv/stream_cb.h>
 
+#include "RmlUi/RmlUi_Include_GL3.h"
+
 #include "tsmux.h"
 
 namespace {
@@ -340,6 +342,18 @@ bool Player::Initialize(std::string& error, const std::string& fonts_dir) {
     mpv_set_option_string(mpv_, "sub-bold", "yes");
   }
 
+#if defined(__ORBIS__)
+  // Frames paced to the display's refresh (ReportSwap() says when the screen
+  // flips), the audio resampled slightly to keep up. With A/V sync instead,
+  // 60 fps video on a 60 Hz screen drops frames in runs as the clocks drift.
+  // Video far from the refresh rate (50 fps on 60 Hz) keeps A/V sync.
+  SDL_DisplayMode mode = {};
+  const int refresh =
+    SDL_GetCurrentDisplayMode(0, &mode) == 0 && mode.refresh_rate > 0 ? mode.refresh_rate : 60;
+  mpv_set_option_string(mpv_, "video-sync", "display-resample");
+  mpv_set_option_string(mpv_, "display-fps-override", std::to_string(refresh).c_str());
+#endif
+
   // More options, for testing: TVHP_MPV="hwdec=auto-safe alang=eng".
   if (const char* extra = std::getenv("TVHP_MPV")) {
     std::string words = extra;
@@ -426,8 +440,10 @@ void Player::Shutdown() {
       event_thread_.join();
   });
   // The renderer goes first, while the GL context is still current.
-  if (render_)
+  if (render_) {
+    ReleaseVideoTarget();
     mpv_render_context_free(render_);
+  }
   render_ = nullptr;
   mpv_terminate_destroy(mpv_);
   mpv_ = nullptr;
@@ -670,6 +686,8 @@ void Player::Stop(HtspClient& client) {
 
   ResetFileState();
   SetStatus({});
+  // The next stream starts from black, not the last one's picture.
+  video_frame_ready_ = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -886,16 +904,44 @@ void Player::Blocking(const std::function<void()>& call) {
   caller.join();
 }
 
+void Player::ReportSwap() {
+  // mpv times its frames by these; ignored while no video is up.
+  if (render_ && active_)
+    mpv_render_context_report_swap(render_);
+}
+
 void Player::RenderVideo(int width, int height) {
   // From the loadfile on, not from when it has loaded: mpv gives up on a
   // renderer that does not take the first frame within 200 ms.
   if (!render_ || !active_)
     return;
 
-  mpv_render_context_update(render_);
+  // mpv has a new frame 25 to 60 times a second, the UI renders at the
+  // display's rate. The last frame is kept in a texture and copied out in
+  // between, which at 4K is much cheaper than mpv rendering it again.
+  if (!EnsureVideoTarget(width, height)) {
+    RenderTo(0, width, height); // no offscreen target: draw straight out
+    return;
+  }
 
+  const uint64_t flags = mpv_render_context_update(render_);
+  if ((flags & MPV_RENDER_UPDATE_FRAME) || !video_frame_ready_) {
+    if (!RenderTo(video_fbo_, width, height))
+      return;
+    video_frame_ready_ = true;
+  }
+
+  // Same size and orientation: mpv drew into the target with FLIP_Y, as into
+  // the window.
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, video_fbo_);
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+  glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+bool Player::RenderTo(unsigned target, int width, int height) {
   mpv_opengl_fbo fbo = {};
-  fbo.fbo = 0;
+  fbo.fbo = (int)target;
   fbo.w = width;
   fbo.h = height;
   int flip_y = 1;
@@ -907,7 +953,56 @@ void Player::RenderVideo(int width, int height) {
     {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
     {MPV_RENDER_PARAM_INVALID, nullptr},
   };
-  mpv_render_context_render(render_, params);
+  return mpv_render_context_render(render_, params) >= 0;
+}
+
+bool Player::EnsureVideoTarget(int width, int height) {
+  if (width <= 0 || height <= 0)
+    return false;
+  if (video_fbo_ && video_w_ == width && video_h_ == height)
+    return true;
+  ReleaseVideoTarget();
+
+  glGenTextures(1, &video_tex_);
+  if (!video_tex_)
+    return false;
+  glBindTexture(GL_TEXTURE_2D, video_tex_);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glGenFramebuffers(1, &video_fbo_);
+  if (!video_fbo_) {
+    glBindTexture(GL_TEXTURE_2D, 0);
+    ReleaseVideoTarget();
+    return false;
+  }
+  glBindFramebuffer(GL_FRAMEBUFFER, video_fbo_);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, video_tex_, 0);
+  const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  if (status != GL_FRAMEBUFFER_COMPLETE) {
+    ReleaseVideoTarget();
+    return false;
+  }
+  video_w_ = width;
+  video_h_ = height;
+  video_frame_ready_ = false;
+  return true;
+}
+
+void Player::ReleaseVideoTarget() {
+  if (video_fbo_) {
+    glDeleteFramebuffers(1, &video_fbo_);
+    video_fbo_ = 0;
+  }
+  if (video_tex_) {
+    glDeleteTextures(1, &video_tex_);
+    video_tex_ = 0;
+  }
+  video_w_ = 0;
+  video_h_ = 0;
+  video_frame_ready_ = false;
 }
 
 void Player::SeekRelative(int64_t delta_us) {

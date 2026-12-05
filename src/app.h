@@ -42,6 +42,8 @@ public:
   // Draws the video beneath the UI; call between Backend::BeginFrame() and
   // context->Render().
   void RenderVideo(int width, int height);
+  // After each buffer swap.
+  void FramePresented();
 
   // Rml::EventListener: every keydown, before the document sees it.
   void ProcessEvent(Rml::Event& event) override;
