@@ -196,6 +196,8 @@ private:
   std::atomic<double> speed_{1.0};
   std::atomic<int> video_id_{-1};
   std::atomic<int> audio_id_{-1};
+  // Someone chose the audio track in this stream: UpdateTracks() leaves it.
+  std::atomic<bool> audio_user_picked_{false};
   std::atomic<int> sub_id_{-1};
 
   mutable std::mutex tracks_mutex_;

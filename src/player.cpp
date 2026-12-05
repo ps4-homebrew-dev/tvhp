@@ -167,6 +167,22 @@ std::string BitrateName(int64_t bps) {
   return text;
 }
 
+// How good an audio track sounds, for picking among those of one language:
+// more channels first, then the bitrate weighted by what the codec makes of
+// it (AAC at 128 kbps is about MP2 at 256). Unknown bitrates count as none.
+double AudioQuality(const std::string& codec, int64_t channels, int64_t bitrate) {
+  double efficiency = 1.0; // MP2, MP3 and the rest
+  if (codec == "aac" || codec == "aac_latm" || codec == "eac3" || codec == "opus")
+    efficiency = 2.0;
+  else if (codec == "ac3" || codec == "dts")
+    efficiency = 1.3;
+  else if (codec == "truehd" || codec == "flac" || codec.rfind("pcm_", 0) == 0)
+    efficiency = 4.0; // lossless
+  const double kbps = bitrate > 0 ? (double)bitrate / 1000.0 : 0.0;
+  // Channels outweigh any bitrate: 5.1 at 192 kbps over stereo at 448.
+  return (double)std::max<int64_t>(channels, 1) * 100000.0 + kbps * efficiency;
+}
+
 // "Mono", "Stereo", "5.1".
 std::string ChannelsName(const std::string& layout) {
   if (layout.empty())
@@ -761,6 +777,7 @@ void Player::EventThread() {
     }
 
     case MPV_EVENT_START_FILE:
+      audio_user_picked_ = false; // a new stream's tracks
       last_error.clear();
       loaded_ = false;
       eof_ = false;
@@ -849,6 +866,15 @@ void Player::EventThread() {
 // like "50fps", "48 kHz · 192 kbps".
 void Player::UpdateTracks(const mpv_node* list) {
   std::vector<TrackInfo> video, audio, subs;
+  // The audio tracks as PickBestAudio() compares them.
+  struct AudioCandidate {
+    int id;
+    std::string lang;
+    bool described, hearing; // audio description, for the hard of hearing
+    bool selected;
+    double quality;
+  };
+  std::vector<AudioCandidate> candidates;
 
   if (list && list->format == MPV_FORMAT_NODE_ARRAY && list->u.list) {
     for (int i = 0; i < list->u.list->num; i++) {
@@ -904,6 +930,15 @@ void Player::UpdateTracks(const mpv_node* list) {
           channels = n == 1 ? "mono" : n == 2 ? "stereo" : n > 0 ? std::to_string(n) + "ch" : "";
         }
         append(ChannelsName(channels));
+        int64_t channel_count = NodeInt(MapGet(track, "demux-channel-count"), 0);
+        if (channel_count <= 0)
+          channel_count = channels == "mono" ? 1 : channels == "stereo" ? 2 : 0;
+        candidates.push_back({(int)NodeInt(MapGet(track, "id"), -1), lang,
+                              NodeFlag(MapGet(track, "visual-impaired")),
+                              NodeFlag(MapGet(track, "hearing-impaired")),
+                              NodeFlag(MapGet(track, "selected")),
+                              AudioQuality(NodeString(MapGet(track, "codec")), channel_count,
+                                           NodeInt(MapGet(track, "demux-bitrate"), 0))});
         add_detail(SampleRateName(NodeInt(MapGet(track, "demux-samplerate"), 0)));
         // Where the stream says.
         add_detail(BitrateName(NodeInt(MapGet(track, "demux-bitrate"), 0)));
@@ -919,10 +954,37 @@ void Player::UpdateTracks(const mpv_node* list) {
     }
   }
 
-  std::lock_guard<std::mutex> lock(tracks_mutex_);
-  video_tracks_ = std::move(video);
-  audio_tracks_ = std::move(audio);
-  sub_tracks_ = std::move(subs);
+  {
+    std::lock_guard<std::mutex> lock(tracks_mutex_);
+    video_tracks_ = std::move(video);
+    audio_tracks_ = std::move(audio);
+    sub_tracks_ = std::move(subs);
+  }
+
+  // mpv picks the language (alang, the stream's default) and takes the first
+  // track in it, which on broadcasts is often stereo MP2 beside 5.1 Dolby
+  // Digital. Of the tracks like mpv's pick (its language, for the same
+  // listeners), the best is played instead, unless someone chose.
+  if (audio_user_picked_)
+    return;
+  const AudioCandidate* current = nullptr;
+  for (const AudioCandidate& c : candidates)
+    if (c.selected)
+      current = &c;
+  if (!current)
+    return;
+  const AudioCandidate* best = current;
+  for (const AudioCandidate& c : candidates)
+    if (c.lang == current->lang && c.described == current->described &&
+        c.hearing == current->hearing && c.quality > best->quality)
+      best = &c;
+  if (best != current && best->id >= 0) {
+    std::fprintf(stderr, "player: audio track %d over %d, the better of one language\n",
+                 best->id, current->id);
+    int64_t value = best->id;
+    mpv_set_property_async(mpv_, 0, "aid", MPV_FORMAT_INT64, &value);
+    audio_id_ = best->id;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1132,6 +1194,7 @@ bool Player::SelectAudioTrack(int id) {
   int64_t value = id;
   mpv_set_property_async(mpv_, 0, "aid", MPV_FORMAT_INT64, &value);
   audio_id_ = id; // at once, for the UI
+  audio_user_picked_ = true; // not to be bettered (UpdateTracks)
   return true;
 }
 
