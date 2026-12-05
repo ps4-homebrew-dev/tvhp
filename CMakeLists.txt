@@ -69,6 +69,32 @@ target_link_libraries(tvhp PRIVATE
 )
 
 if(ORBIS)
+    # The package's version ("XX.YY" in param.sfo) from the git tag: v0.8 is
+    # 00.08, v1.12 is 01.12. A tag build on GitHub names its tag; elsewhere
+    # the nearest tag before HEAD (run cmake again after tagging), or 00.00
+    # where there is none (a shallow clone).
+    if("$ENV{GITHUB_REF_TYPE}" STREQUAL "tag")
+        set(TVHP_TAG "$ENV{GITHUB_REF_NAME}")
+    else()
+        execute_process(COMMAND git describe --tags --abbrev=0
+                        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+                        OUTPUT_VARIABLE TVHP_TAG OUTPUT_STRIP_TRAILING_WHITESPACE
+                        ERROR_QUIET)
+    endif()
+    set(TVHP_PKG_VERSION "00.00")
+    if(TVHP_TAG MATCHES "^v?([0-9]+)\\.([0-9]+)")
+        math(EXPR major "${CMAKE_MATCH_1}" OUTPUT_FORMAT DECIMAL)
+        math(EXPR minor "${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
+        if(major LESS 10)
+            set(major "0${major}")
+        endif()
+        if(minor LESS 10)
+            set(minor "0${minor}")
+        endif()
+        set(TVHP_PKG_VERSION "${major}.${minor}")
+    endif()
+    message(STATUS "tvhp: package version ${TVHP_PKG_VERSION} (tag '${TVHP_TAG}')")
+
     pkg_check_modules(EGL REQUIRED egl)
     pkg_check_modules(GL REQUIRED gl)
     pkg_check_modules(VULKAN REQUIRED vulkan)
@@ -85,6 +111,7 @@ if(ORBIS)
         TITLE tvhp
         TITLE_ID BREW04328
         CONTENT_ID IV0000-BREW04328_00-TVHP000000000000
+        VERSION ${TVHP_PKG_VERSION}
         CATEGORY gdc
         DOWNLOAD_DATA_SIZE 128
         # 0x2 | 0x10000 (7 CPU mode) | 0x800000 (PS4 Pro mode)
