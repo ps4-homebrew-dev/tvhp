@@ -77,6 +77,11 @@ private:
     Rml::String icon = "none";  // the logo, as a decorator (IconDecorator)
     bool has_now = false;
     bool playing = false; // the channel that plays (behind the menus)
+    bool operator==(const ChannelRow& o) const {
+      return number == o.number && name == o.name && now_title == o.now_title &&
+             now_time == o.now_time && progress_style == o.progress_style && icon == o.icon &&
+             has_now == o.has_now && playing == o.playing;
+    }
   };
   struct EpgRow {
     Rml::String time;  // "20:00 - 21:30"
@@ -85,6 +90,10 @@ private:
     Rml::String rec;   // "REC", "SCHEDULED" or empty
     bool now = false;  // currently airing
     bool recording = false;
+    bool operator==(const EpgRow& o) const {
+      return time == o.time && day == o.day && title == o.title && rec == o.rec &&
+             now == o.now && recording == o.recording;
+    }
   };
   struct RecRow {
     Rml::String title;
@@ -97,6 +106,11 @@ private:
     bool resumable = false; // left part-way: the progress bar shows
     bool watched = false;   // watched to the end at least once
     bool playing = false;   // the recording that plays (behind the menus)
+    bool operator==(const RecRow& o) const {
+      return title == o.title && meta == o.meta && state == o.state && progress == o.progress &&
+             icon == o.icon && pending == o.pending && failed == o.failed &&
+             resumable == o.resumable && watched == o.watched && playing == o.playing;
+    }
   };
   // A row of the playback menu, or of a question such as "resume?".
   struct MenuRow {
@@ -172,6 +186,11 @@ private:
   void SetZone(Zone zone);
   void ActivateSelection();
   void PlayChannel(uint32_t channel_id);
+  // While watching live TV: the next channel up or down, shown at once and
+  // tuned when the presses stop; and that tuning, or forgetting it.
+  void ZapBy(int delta);
+  void ZapNow();
+  void CancelZap();
   void StopPlayback();
 
   // --- Recording (DVR) ---------------------------------------------------
@@ -295,6 +314,7 @@ private:
   Rml::String bind_watch_strack_;  // subtitles shown, "" when off
   Rml::String bind_watch_speed_;   // "1.5×", "" at normal speed
   Rml::String bind_watch_sleep_;   // "Sleep 25 min", "" when off
+  Rml::String bind_watch_next_;    // live TV: "20:00  Bortom paradiset"
 
   bool bind_menu_open_ = false;
   bool bind_menu_dialog_ = false;  // a dialog rather than the blade
@@ -350,6 +370,10 @@ private:
   Zone zone_ = Zone::ServerList;
   Zone tabs_return_ = Zone::Channels; // where Up onto the tabs came from
   uint32_t playing_channel_id_ = 0;
+  // Changing channels while watching: the channel the info bar shows, tuned
+  // once the presses stop (kZapDelaySec), 0 = none.
+  uint32_t zap_channel_id_ = 0;
+  double zap_at_ = 0.0;
   uint32_t playing_dvr_id_ = 0;
 
   // Connecting runs on a thread of its own; connect_error_ is the worker's

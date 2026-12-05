@@ -133,10 +133,12 @@ public:
   // A channel's events from the one on now, by start; 0 = no limit.
   std::vector<HtspEvent> GetChannelEvents(uint32_t channel_id, size_t max_events = 0) const;
 
-  // What a channel has on now.
+  // What a channel has on now, and next.
   struct NowNext {
     bool has_now = false;
     HtspEvent now;
+    bool has_next = false;
+    HtspEvent next;
   };
   NowNext GetNowNext(uint32_t channel_id) const;
 
@@ -166,7 +168,9 @@ public:
   bool DeleteDvrEntry(uint32_t dvr_id, std::string& error);
 
   // --- Live TV -------------------------------------------------------------
-  // On the reader thread; not to block.
+  // On the reader thread, under a lock that SetStreamCallbacks() takes too:
+  // once that returns, the old ones are not running and never run again.
+  // Not to block, nor to call back into this client.
   struct StreamCallbacks {
     std::function<void(std::vector<HtspStreamInfo>)> on_start;
     std::function<void(HtspMuxPacket&&)> on_packet;
@@ -251,6 +255,7 @@ private:
 
   int htsp_version = 0;
 
+  std::mutex stream_mutex; // stream_cbs, set on the main thread, run on the reader's
   StreamCallbacks stream_cbs;
   std::atomic<uint32_t> subscription_id{0}; // 0 = no active subscription
   uint32_t next_subscription_id = 1;

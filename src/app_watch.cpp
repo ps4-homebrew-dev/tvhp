@@ -98,6 +98,7 @@ size_t NextTrack(const std::vector<TrackInfo>& tracks, int current, int directio
 
 void App::PlayChannel(uint32_t channel_id)
 {
+  CancelZap();
   if (playing_dvr_id_)
     SaveRecordingPosition();
   std::string error;
@@ -124,6 +125,52 @@ void App::PlayChannel(uint32_t channel_id)
   EnterWatch();
 }
 
+void App::ZapBy(int delta)
+{
+  if (channels_.empty())
+    return;
+  const uint32_t from = zap_channel_id_ ? zap_channel_id_ : playing_channel_id_;
+  int index = sel_channel_;
+  for (size_t i = 0; i < channels_.size(); i++)
+    if (channels_[i].id == from)
+      index = (int)i;
+  const int next = StepIndex(index, delta, (int)channels_.size());
+
+  // The list behind follows, for the way back to it.
+  SetZone(Zone::Channels);
+  if (next != sel_channel_)
+    {
+      sel_channel_ = next;
+      sel_epg_ = 0;
+      scroll_channels_pending_ = true;
+      model_.DirtyVariable("sel_channel");
+      RebuildEpgRows();
+      RebuildDetail();
+    }
+  // Back on the one playing, there is nothing to tune.
+  const uint32_t id = channels_[next].id;
+  zap_channel_id_ = id == playing_channel_id_ ? 0 : id;
+  zap_at_ = Now() + kZapDelaySec;
+  UpdateWatchOverlay();
+  ShowWatchInfo();
+}
+
+void App::ZapNow()
+{
+  const uint32_t id = zap_channel_id_;
+  zap_channel_id_ = 0;
+  if (id)
+    PlayChannel(id);
+}
+
+void App::CancelZap()
+{
+  if (!zap_channel_id_)
+    return;
+  zap_channel_id_ = 0;
+  UpdateWatchOverlay();
+}
+
 void App::StartRecording(uint32_t dvr_id, int64_t start_seconds)
 {
   std::string error;
@@ -148,6 +195,7 @@ void App::StartRecording(uint32_t dvr_id, int64_t start_seconds)
 
 void App::StopPlayback()
 {
+  zap_channel_id_ = 0;
   if (playing_dvr_id_)
     SaveRecordingPosition();
   if (player_)
@@ -227,6 +275,7 @@ void App::SetFullscreen(bool on)
 {
   if (!bind_watching_ || bind_fullscreen_ == on)
     return;
+  CancelZap(); // back to the list: at the channel playing
   if (bind_menu_open_)
     CloseMenu(); // the playback menu, over either
   Set(bind_fullscreen_, on, "fullscreen");
@@ -326,7 +375,7 @@ static std::string OneLine(const std::string& title, const std::string& subtitle
 
 void App::UpdateWatchOverlay()
 {
-  Rml::String num, name, where, desc, now_time, dur_text, progress = "0%", ends;
+  Rml::String num, name, where, desc, now_time, dur_text, progress = "0%", ends, next;
   const bool recorded = player_ && player_->IsRecordingPlayback();
 
   if (recorded)
@@ -370,9 +419,11 @@ void App::UpdateWatchOverlay()
     }
   else
     {
+      // The channel being changed to, while the presses go on.
+      const uint32_t shown = zap_channel_id_ ? zap_channel_id_ : playing_channel_id_;
       const HtspChannel* ch = nullptr;
       for (const HtspChannel& c : channels_)
-	if (c.id == playing_channel_id_)
+	if (c.id == shown)
 	  {
 	    ch = &c;
 	    break;
@@ -395,15 +446,24 @@ void App::UpdateWatchOverlay()
 	      if (nn.now.stop > nn.now.start)
 		progress = Percent(now - nn.now.start, nn.now.stop - nn.now.start);
 	    }
+	  else
+	    {
+	      where = num;
+	    }
+	  if (nn.has_next)
+	    next = FmtHM(nn.next.start) + "  " +
+		   (nn.next.title.empty() ? std::string("Untitled programme") : nn.next.title);
 	}
     }
 
   if (Now() > seek_bubble_until_)
     Set(bind_watch_seek_, Rml::String(), "watch_seek");
   Set(bind_watch_num_, num, "watch_num");
-  Set(bind_watch_icon_, recorded || !playing_channel_id_ ? Rml::String("none")
-					     : IconDecorator(playing_channel_id_),
+  const uint32_t icon_channel = zap_channel_id_ ? zap_channel_id_ : playing_channel_id_;
+  Set(bind_watch_icon_, recorded || !icon_channel ? Rml::String("none")
+					    : IconDecorator(icon_channel),
       "watch_icon");
+  Set(bind_watch_next_, next, "watch_next");
   Set(bind_watch_name_, name, "watch_name");
   Set(bind_watch_where_, where, "watch_where");
   Set(bind_watch_desc_, desc, "watch_desc");
@@ -411,10 +471,14 @@ void App::UpdateWatchOverlay()
   Set(bind_watch_dur_, dur_text, "watch_dur");
   Set(bind_watch_progress_, progress, "watch_progress");
   Set(bind_watch_ends_, ends, "watch_ends");
-  Set(bind_player_status_, player_ ? Rml::String(player_->StatusText()) : Rml::String(), "player_status");
+  // The channel playing's, not the one being changed to.
+  Set(bind_player_status_,
+      player_ && !zap_channel_id_ ? Rml::String(player_->StatusText()) : Rml::String(),
+      "player_status");
 
   Rml::String vtrack, atrack, strack, speed;
-  if (player_)
+  // The tracks are the channel playing's, not the one being changed to.
+  if (player_ && !zap_channel_id_)
     {
       vtrack = player_->CurrentVideoLabel(true);
       atrack = player_->CurrentAudioLabel(true);
@@ -442,7 +506,7 @@ void App::SeekStep(int sign, bool large)
 {
   if (!player_->CanSeek())
     {
-      ShowToast("This recording can't be seeked", icon::kWarning);
+      ShowToast("Can't skip in this recording", icon::kWarning);
       return;
     }
   if (Now() > seek_bubble_until_ || (seek_accum_us_ < 0) != (sign < 0))
@@ -978,30 +1042,23 @@ void App::HandleKeyWatch(Rml::Event& event, int key)
 
   switch (cmd)
     {
-    case keymap::Cmd::Up: // zap
+    case keymap::Cmd::Up: // changing channels
     case keymap::Cmd::Down:
     case keymap::Cmd::PageUp:
     case keymap::Cmd::PageDown:
     case keymap::Cmd::SkipBack:
     case keymap::Cmd::SkipForward:
-      {
-	const bool up = (cmd == keymap::Cmd::Up || cmd == keymap::Cmd::PageUp ||
-			 cmd == keymap::Cmd::SkipForward);
-	const int delta = up ? +1 : -1;
-	const int prev = sel_channel_;
-	SetZone(Zone::Channels);
-	MoveSelection(delta);
-	if (sel_channel_ != prev && sel_channel_ >= 0 && sel_channel_ < (int)channels_.size())
-	  PlayChannel(channels_[sel_channel_].id); // re-enters watch, shows info
-	else
-	  ShowWatchInfo();
-	break;
-      }
-    // Live TV cannot pause: these show or hide the info bar.
+      ZapBy(cmd == keymap::Cmd::Up || cmd == keymap::Cmd::PageUp ||
+	    cmd == keymap::Cmd::SkipForward ? +1 : -1);
+      break;
+    // Live TV cannot pause: these show or hide the info bar, or tune the
+    // channel being changed to at once.
     case keymap::Cmd::Ok:
     case keymap::Cmd::PlayPause:
     case keymap::Cmd::Secondary:
-      if (bind_info_visible_)
+      if (zap_channel_id_)
+	ZapNow();
+      else if (bind_info_visible_)
 	HideWatchInfo();
       else
 	ShowWatchInfo();

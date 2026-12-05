@@ -314,6 +314,25 @@ body.watching #toast.under-clock {
 	background-color: #f5b453;
 }
 
+/* Live TV: what is on next, after the badges, cut short before the tracks. */
+.osd-next {
+	flex: 1;
+	margin-left: 6dp;
+	font-size: 22dp;
+	line-height: 28dp;
+	color: #aab6cc;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.osd-next-label {
+	margin-right: 12dp;
+	font-weight: bold;
+	letter-spacing: 2dp;
+	color: #8593ab;
+}
+
 .osd-live {
 	padding-right: 9dp; /* the letter spacing pads the right already */
 	letter-spacing: 3dp;

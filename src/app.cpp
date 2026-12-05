@@ -195,6 +195,7 @@ bool App::SetupDataModel(Rml::Context* context, std::string& error) {
   ctor.Bind("watch_strack", &bind_watch_strack_);
   ctor.Bind("watch_speed", &bind_watch_speed_);
   ctor.Bind("watch_sleep", &bind_watch_sleep_);
+  ctor.Bind("watch_next", &bind_watch_next_);
   ctor.Bind("menu_open", &bind_menu_open_);
   ctor.Bind("menu_dialog", &bind_menu_dialog_);
   ctor.Bind("menu_title", &bind_menu_title_);
@@ -426,6 +427,8 @@ void App::Update() {
 	}
     }
   UpdateSleepTimer();
+  if (zap_channel_id_ && Now() >= zap_at_)
+    ZapNow();
 
   // Behind the menus, kept current for the way back to full screen.
   if (VideoBehind())

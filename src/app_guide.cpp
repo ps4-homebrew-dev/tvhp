@@ -30,8 +30,8 @@ void App::RebuildChannelRows()
   selected_channel_id_ = channels_.empty() ? 0 : channels_[sel_channel_].id;
 
   const time_t now = (time_t)tvclock::Now();
-  channel_rows_.clear();
-  channel_rows_.reserve(channels_.size());
+  std::vector<ChannelRow> rows;
+  rows.reserve(channels_.size());
   for (const HtspChannel& ch : channels_)
     {
       ChannelRow row;
@@ -56,17 +56,27 @@ void App::RebuildChannelRows()
 	}
       row.playing = bind_watching_ && ch.id == playing_channel_id_;
       row.icon = IconDecorator(ch.id);
-      channel_rows_.push_back(std::move(row));
+      rows.push_back(std::move(row));
     }
 
-  model_.DirtyVariable("channels");
+  // Redrawn only when something shows differently: during the first sync
+  // this runs for every frame's worth of guide data.
+  if (rows != channel_rows_)
+    {
+      channel_rows_ = std::move(rows);
+      model_.DirtyVariable("channels");
+    }
   model_.DirtyVariable("channel_count");
   model_.DirtyVariable("sel_channel");
 }
 
 void App::RebuildEpgRows()
 {
-  epg_rows_.clear();
+  // The programme selected stays so as the list moves on (the one on now
+  // ending drops off the top).
+  const uint32_t selected_event =
+    sel_epg_ >= 0 && sel_epg_ < (int)epg_events_.size() ? epg_events_[sel_epg_].id : 0;
+  std::vector<EpgRow> rows;
   epg_events_.clear();
   bind_epg_channel_.clear();
   bind_epg_icon_ = "none";
@@ -106,12 +116,19 @@ void App::RebuildEpgRows()
 	      last_day = day;
 	    }
 	}
-      epg_rows_.push_back(std::move(row));
+      rows.push_back(std::move(row));
     }
 
-  sel_epg_ = std::clamp(sel_epg_, 0, std::max(0, (int)epg_rows_.size() - 1));
+  for (size_t i = 0; i < epg_events_.size(); i++)
+    if (selected_event && epg_events_[i].id == selected_event)
+      sel_epg_ = (int)i;
+  sel_epg_ = std::clamp(sel_epg_, 0, std::max(0, (int)rows.size() - 1));
 
-  model_.DirtyVariable("epg");
+  if (rows != epg_rows_)
+    {
+      epg_rows_ = std::move(rows);
+      model_.DirtyVariable("epg");
+    }
   model_.DirtyVariable("epg_channel");
   model_.DirtyVariable("epg_icon");
   model_.DirtyVariable("sel_epg");

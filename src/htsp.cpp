@@ -447,6 +447,7 @@ void HtspClient::HandleAsyncMessage(htsmsg_t* msg)
     {
       uint32_t sid = 0;
       htsmsg_get_u32(msg, "subscriptionId", &sid);
+      std::lock_guard<std::mutex> lock(stream_mutex);
       if (sid != subscription_id || !stream_cbs.on_start)
 	return;
 
@@ -484,6 +485,7 @@ void HtspClient::HandleAsyncMessage(htsmsg_t* msg)
     {
       uint32_t sid = 0;
       htsmsg_get_u32(msg, "subscriptionId", &sid);
+      std::lock_guard<std::mutex> lock(stream_mutex);
       if (sid != subscription_id || !stream_cbs.on_packet)
 	return;
 
@@ -512,6 +514,7 @@ void HtspClient::HandleAsyncMessage(htsmsg_t* msg)
     {
       uint32_t sid = 0;
       htsmsg_get_u32(msg, "subscriptionId", &sid);
+      std::lock_guard<std::mutex> lock(stream_mutex);
       if (sid != subscription_id || !stream_cbs.on_status)
 	return;
       const char* status = htsmsg_get_str(msg, "status");
@@ -663,7 +666,8 @@ HtspClient::NowNext HtspClient::GetNowNext(uint32_t channel_id) const
     return result;
 
   const auto& by_start = ch->second;
-  // The event before the first to start after now may be on.
+  // The event before the first to start after now may be on; that first
+  // one is next.
   auto after = by_start.upper_bound(now);
   if (after != by_start.begin())
     {
@@ -673,6 +677,11 @@ HtspClient::NowNext HtspClient::GetNowNext(uint32_t channel_id) const
 	  result.has_now = true;
 	  result.now = cur->second;
 	}
+    }
+  if (after != by_start.end())
+    {
+      result.has_next = true;
+      result.next = after->second;
     }
   return result;
 }
@@ -719,6 +728,7 @@ htsmsg_t* HtspClient::SendRequest(htsmsg_t* msg, int timeout_ms, std::string& er
 
 void HtspClient::SetStreamCallbacks(StreamCallbacks cbs)
 {
+  std::lock_guard<std::mutex> lock(stream_mutex);
   stream_cbs = std::move(cbs);
 }
 

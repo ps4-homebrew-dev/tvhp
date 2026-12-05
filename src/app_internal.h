@@ -20,6 +20,9 @@ inline constexpr size_t kMaxEpgRows = 80;
 inline constexpr double kRefreshIntervalSec = 20.0; // for the progress bars
 inline constexpr double kToastSec = 4.0;
 inline constexpr double kWatchInfoSec = 5.0;        // the info bar
+// Changing channels: how long after the last press the channel is tuned,
+// so a run of presses goes through the channels without tuning each.
+inline constexpr double kZapDelaySec = 0.5;
 
 inline constexpr int64_t kSeekLargeUs = 300 * 1000000LL;
 

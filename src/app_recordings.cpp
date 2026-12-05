@@ -29,8 +29,8 @@ void App::RebuildRecordingRows()
   sel_rec_ = std::clamp(sel_rec_, 0, std::max(0, rec_count_ - 1));
   selected_dvr_id_ = recordings_.empty() ? 0 : recordings_[sel_rec_].id;
 
-  rec_rows_.clear();
-  rec_rows_.reserve(recordings_.size());
+  std::vector<RecRow> rows;
+  rows.reserve(recordings_.size());
   for (const HtspDvrEntry& e : recordings_)
     {
       RecRow row;
@@ -58,10 +58,14 @@ void App::RebuildRecordingRows()
       row.watched = e.HasFile() && e.play_count > 0 && !row.resumable;
       row.playing = bind_watching_ && e.id == playing_dvr_id_;
       row.icon = IconDecorator(e.channel_id);
-      rec_rows_.push_back(std::move(row));
+      rows.push_back(std::move(row));
     }
 
-  model_.DirtyVariable("recordings");
+  if (rows != rec_rows_)
+    {
+      rec_rows_ = std::move(rows);
+      model_.DirtyVariable("recordings");
+    }
   model_.DirtyVariable("rec_count");
   model_.DirtyVariable("sel_rec");
 }
