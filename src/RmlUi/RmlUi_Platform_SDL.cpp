@@ -111,18 +111,11 @@ void SystemInterface_SDL::GetClipboardText(Rml::String& text)
 
 void SystemInterface_SDL::ActivateKeyboard(Rml::Vector2f caret_position, float line_height)
 {
-	if (window)
-	{
-#if SDL_MAJOR_VERSION >= 3
-		const SDL_Rect rect = {int(caret_position.x), int(caret_position.y), 1, int(line_height)};
-		SDL_SetTextInputArea(window, &rect, 0);
-		SDL_StartTextInput(window);
-#else
-		(void)caret_position;
-		(void)line_height;
-		SDL_StartTextInput();
-#endif
-	}
+	// tvhp: a text field taking the focus starts no text input: on a console
+	// that opens the on-screen keyboard. The app starts it when OK is pressed
+	// on a field (Backend::StartTextInput()).
+	(void)caret_position;
+	(void)line_height;
 }
 
 void SystemInterface_SDL::DeactivateKeyboard()

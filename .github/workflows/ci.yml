@@ -35,7 +35,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Homebrew
-          path: "build/*.pkg"
+          path: "build/tvhp-*.pkg"
           if-no-files-found: error
 
   release:

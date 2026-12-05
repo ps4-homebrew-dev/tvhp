@@ -41,4 +41,16 @@ void BeginFrame(const std::function<void(int width, int height)>& underlay = nul
 // Presents the rendered frame to the screen, call after rendering the RmlUi context.
 void PresentFrame();
 
+// tvhp: text input, started and stopped by the app rather than whenever a
+// text field takes the focus. On a console starting it opens the system's
+// on-screen keyboard, whose text comes as text input followed by Return.
+void StartTextInput();
+void StopTextInput();
+// Whether text input comes from an on-screen keyboard, and whether it is up.
+bool HasScreenKeyboard();
+bool ScreenKeyboardShown();
+// How many text input events have come so far: whether a keyboard's text
+// came, whatever became of it.
+unsigned TextInputCount();
+
 } // namespace Backend

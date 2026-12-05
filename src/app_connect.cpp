@@ -6,6 +6,7 @@
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 
 #include "app.h"
+#include "RmlUi/RmlUi_Backend.h"
 #include "app_internal.h"
 #include "icons.h"
 #include "keymap.h"
@@ -13,22 +14,28 @@
 using namespace appdetail;
 
 namespace {
-  // The dialog's rows: a label, then its field. The last row is Save (in the
-  // label's place) and Cancel (in the field's). Up/down walk the labels, so
-  // no text field takes the focus (and brings up the keyboard) until right
-  // is pressed; from a field, up/down go to the next field.
-  struct FormRow { const char* label; const char* input; };
-  constexpr FormRow kFormRows[] = {
-    {"lbl-name", "in-name"},
-    {"lbl-host", "in-host"},
-    {"lbl-port", "in-port"},
-    {"lbl-user", "in-user"},
-    {"lbl-pass", "in-pass"},
-    {"btn-save", "btn-cancel"},
+  // The dialog's rows: the text fields, then Save and Cancel. Up/down go from
+  // row to row, left/right between the buttons. OK on a field types into
+  // it: only then does the keyboard come up.
+  struct FormField { const char* input; const char* var; }; // var: data-value
+  constexpr FormField kFormFields[] = {
+    {"in-name", "name"},
+    {"in-host", "host"},
+    {"in-port", "port"},
+    {"in-user", "user"},
+    {"in-pass", "pass"},
   };
-  constexpr int kFormRowCount = (int)(sizeof(kFormRows) / sizeof(kFormRows[0]));
-  // The Save/Cancel row: its "input" is a button, not a text field.
-  constexpr int kButtonRow = kFormRowCount - 1;
+  constexpr int kButtonRow = (int)(sizeof(kFormFields) / sizeof(kFormFields[0]));
+  constexpr int kFormRowCount = kButtonRow + 1;
+  constexpr const char* kButtons[] = {"btn-save", "btn-cancel"};
+
+  // The on-screen keyboard closed without its text: how long to wait for the
+  // Return that follows it (held back until its release, see
+  // gamepad::HoldOk) before taking it as cancelled. And after typing, how
+  // long OK is ignored, so that the press that closed the keyboard, should
+  // it come through too, does not open it again.
+  constexpr double kKeyboardReturnSec = 0.5;
+  constexpr double kKeyboardOkQuietSec = 0.5;
 }
 
 void App::RebuildServerRows() {
@@ -99,13 +106,14 @@ void App::OpenServerDialog(bool add_new) {
   model_.DirtyVariable("dialog_title");
   model_.DirtyVariable("status");
 
-  if (Rml::Element* el = document_->GetElementById("lbl-name"))
+  if (Rml::Element* el = document_->GetElementById(kFormFields[0].input))
     el->Focus();
 }
 
 void App::CloseServerDialog() {
   if (bind_dialog_.empty())
     return;
+  EndFormEdit(true);
 
   bind_dialog_.clear();
   bind_dialog_title_.clear();
@@ -263,125 +271,103 @@ void App::PollConnectState() {
   SwitchToMain();
 }
 
-// The dialog row with the focus, and whether it is on the field (rather
-// than the label).
-int App::CurrentFormRow(bool* in_input) const
+// The dialog row with the focus (kButtonRow for Save and Cancel); -1 for
+// none. 'button': which of the two.
+int App::CurrentFormRow(int* button) const
 {
-  if (in_input)
-    *in_input = false;
-
   Rml::Element* focused = document_->GetFocusLeafNode();
-  if (!focused)
-    return 0;
-
-  for (int i = 0; i < kFormRowCount; ++i)
-    {
-      if (Rml::Element* el = document_->GetElementById(kFormRows[i].label))
-	if (el == focused || el->GetFirstChild() == focused || focused->GetParentNode() == el)
-	  return i;
-
-      if (!kFormRows[i].input)
-	continue;
-
-      if (Rml::Element* el = document_->GetElementById(kFormRows[i].input))
-	if (el == focused || el->GetFirstChild() == focused || focused->GetParentNode() == el)
-	  {
-	    if (in_input)
-	      *in_input = true;
-	    return i;
-	  }
-    }
-
-  return 0;
+  auto is = [focused](Rml::Element* el) {
+    return el && focused && (el == focused || focused->GetParentNode() == el);
+  };
+  for (int i = 0; i < kButtonRow; ++i)
+    if (is(document_->GetElementById(kFormFields[i].input)))
+      return i;
+  for (int b = 0; b < 2; ++b)
+    if (is(document_->GetElementById(kButtons[b])))
+      {
+	if (button)
+	  *button = b;
+	return kButtonRow;
+      }
+  return -1;
 }
 
-// The PS4's keyboard appends to a field's text and cannot delete any of it,
-// so the text is selected: what is typed replaces it, and dismissing the
-// keyboard leaves it as it was.
-bool App::EnterFormInput(int row)
+// A row's field, or (the last row) one of the buttons.
+void App::FocusFormRow(int row, int button)
 {
-  if (row < 0 || row >= kButtonRow)
-    return false; // the button row has no text field
-
-  Rml::Element* el = document_->GetElementById(kFormRows[row].input);
-  if (!el)
-    return false;
-
-  el->Focus();
-  // After the focus, which may place the caret and drop a selection.
-  if (auto* input = dynamic_cast<Rml::ElementFormControlInput*>(el))
-    input->Select();
-  return true;
-}
-
-void App::FocusFormField(int delta)
-{
-  bool in_input = false;
-  const int current = CurrentFormRow(&in_input);
-  const int next = std::clamp(current + delta, 0, kFormRowCount - 1);
-
-  // From a field, up/down go to the next field; below the last one is Save.
-  if (in_input && current != kButtonRow)
-    {
-      if (next == current)
-	return; // first field and up: stay put
-      if (next != kButtonRow)
-	{
-	  EnterFormInput(next);
-	  return;
-	}
-    }
-
-  if (Rml::Element* el = document_->GetElementById(kFormRows[next].label))
+  row = std::clamp(row, 0, kFormRowCount - 1);
+  const char* id = row == kButtonRow ? kButtons[std::clamp(button, 0, 1)] : kFormFields[row].input;
+  if (Rml::Element* el = document_->GetElementById(id))
     el->Focus();
 }
 
-// Right: from a label into its field. False when the key belongs to the
-// focused element (the caret in a field).
-bool App::FocusFormInput()
+// A row's field's text in the data model.
+Rml::String* App::FormValue(int row)
 {
-  bool in_input = false;
-  const int row = CurrentFormRow(&in_input);
-  if (in_input || !kFormRows[row].input)
-    return false;
-
-  if (row != kButtonRow)
-    return EnterFormInput(row);
-
-  // Save -> Cancel: a button, so there is no text to select.
-  if (Rml::Element* el = document_->GetElementById(kFormRows[row].input))
-    {
-      el->Focus();
-      return true;
-    }
-  return false;
+  Rml::String* const values[] = {&cfg_name_, &cfg_host_, &cfg_port_, &cfg_user_, &cfg_pass_};
+  return row >= 0 && row < kButtonRow ? values[row] : nullptr;
 }
 
-// Left: from a field back to its label, once the caret is at the start.
-bool App::FocusFormLabel()
+void App::SetFormValue(int row, const Rml::String& text)
 {
-  bool in_input = false;
-  const int row = CurrentFormRow(&in_input);
-  if (!in_input)
-    return false;
-
-  auto* input = dynamic_cast<Rml::ElementFormControlInput*>(
-      document_->GetElementById(kFormRows[row].input));
-  if (input)
+  if (Rml::String* value = FormValue(row))
     {
-      int sel_start = 0, sel_end = 0;
-      Rml::String sel_text;
-      input->GetSelection(&sel_start, &sel_end, &sel_text);
-      if (sel_start != 0 || sel_end != 0)
-	return false; // caret not at the start; let the input handle it
+      *value = text;
+      model_.DirtyVariable(kFormFields[row].var);
     }
+}
 
-  if (Rml::Element* el = document_->GetElementById(kFormRows[row].label))
+// With the on-screen keyboard the field is cleared first: the keyboard
+// starts empty, and its text goes in the field's place. With a real
+// keyboard the text is selected, so typing replaces it.
+void App::EditFormField(int row)
+{
+  EndFormEdit(true);
+  Rml::String* value = FormValue(row);
+  if (!value)
+    return;
+  FocusFormRow(row, 0);
+
+  edit_row_ = row;
+  edit_old_ = *value;
+  edit_closed_at_ = 0.0;
+  edit_text_count_ = Backend::TextInputCount();
+  if (Backend::HasScreenKeyboard())
+    SetFormValue(row, "");
+  else if (auto* input = dynamic_cast<Rml::ElementFormControlInput*>(
+	       document_->GetElementById(kFormFields[row].input)))
+    input->Select();
+  Backend::StartTextInput();
+}
+
+// 'keep': what was typed; else the text from before.
+void App::EndFormEdit(bool keep)
+{
+  if (edit_row_ < 0)
+    return;
+  const int row = edit_row_;
+  edit_row_ = -1;
+  edit_ended_at_ = Now();
+  Backend::StopTextInput();
+  if (!keep)
+    SetFormValue(row, edit_old_);
+}
+
+// The on-screen keyboard gone: its text came (or its Return will), or it was
+// cancelled.
+void App::PollFormEdit()
+{
+  if (edit_row_ < 0 || !Backend::HasScreenKeyboard() || Backend::ScreenKeyboardShown())
+    return;
+  if (Backend::TextInputCount() != edit_text_count_)
     {
-      el->Focus();
-      return true;
+      EndFormEdit(true);
+      return;
     }
-  return false;
+  if (edit_closed_at_ <= 0.0)
+    edit_closed_at_ = Now();
+  else if (Now() - edit_closed_at_ > kKeyboardReturnSec)
+    EndFormEdit(false);
 }
 
 void App::HandleKeyConnect(Rml::Event& event, int key)
@@ -417,6 +403,41 @@ void App::HandleKeyConnect(Rml::Event& event, int key)
       return;
     }
 
+  const bool ok = key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER;
+
+  // Typing into a field.
+  if (edit_row_ >= 0)
+    {
+      // The on-screen keyboard has the controller: nothing here is ours
+      // until it closes, when the Return after its text (none for an empty
+      // field) says it was confirmed.
+      if (Backend::HasScreenKeyboard())
+	{
+	  if (ok && !Backend::ScreenKeyboardShown())
+	    EndFormEdit(true);
+	  event.StopPropagation();
+	  return;
+	}
+      // A real keyboard: Return keeps what was typed, Escape gives the old
+      // text back, up and down keep it and move on; the rest is the field's.
+      if (ok || key == Rml::Input::KI_ESCAPE)
+	{
+	  EndFormEdit(ok);
+	  event.StopPropagation();
+	  return;
+	}
+      if (key != Rml::Input::KI_UP && key != Rml::Input::KI_DOWN)
+	return;
+      EndFormEdit(true);
+    }
+
+  // The press that closed the on-screen keyboard, if it comes through.
+  if (ok && Backend::HasScreenKeyboard() && Now() - edit_ended_at_ < kKeyboardOkQuietSec)
+    {
+      event.StopPropagation();
+      return;
+    }
+
   // The dialog has text fields, so Escape alone closes it: Cmd::Back is
   // Backspace too, which the fields need.
   if (key == Rml::Input::KI_ESCAPE)
@@ -426,26 +447,30 @@ void App::HandleKeyConnect(Rml::Event& event, int key)
       return;
     }
 
+  int button = 0;
+  const int row = CurrentFormRow(&button);
   switch (key)
     {
     case Rml::Input::KI_UP:
-      FocusFormField(-1);
-      event.StopPropagation();
+      FocusFormRow(row < 0 ? 0 : row - 1, 0);
       break;
     case Rml::Input::KI_DOWN:
-      FocusFormField(+1);
-      event.StopPropagation();
+      FocusFormRow(row < 0 ? 0 : row + 1, 0);
       break;
-    case Rml::Input::KI_RIGHT:
-      if (FocusFormInput())
-	event.StopPropagation();
-      break; // else the caret's
     case Rml::Input::KI_LEFT:
-      if (FocusFormLabel())
-	event.StopPropagation();
+    case Rml::Input::KI_RIGHT:
+      if (row != kButtonRow)
+	return; // the caret's, in a field
+      FocusFormRow(row, key == Rml::Input::KI_LEFT ? 0 : 1);
+      break;
+    case Rml::Input::KI_RETURN:
+    case Rml::Input::KI_NUMPADENTER:
+      if (row < 0 || row == kButtonRow)
+	return; // Enter clicks the button
+      EditFormField(row);
       break;
     default:
-      // The rest goes on: Enter clicks the focused button.
-      break;
+      return;
     }
+  event.StopPropagation();
 }

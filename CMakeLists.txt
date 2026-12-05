@@ -81,19 +81,22 @@ if(ORBIS)
                         OUTPUT_VARIABLE TVHP_TAG OUTPUT_STRIP_TRAILING_WHITESPACE
                         ERROR_QUIET)
     endif()
-    set(TVHP_PKG_VERSION "00.00")
+    # The package is named after it too: tvhp-v0.08.pkg.
+    set(major 0)
+    set(minor 0)
     if(TVHP_TAG MATCHES "^v?([0-9]+)\\.([0-9]+)")
         math(EXPR major "${CMAKE_MATCH_1}" OUTPUT_FORMAT DECIMAL)
         math(EXPR minor "${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
-        if(major LESS 10)
-            set(major "0${major}")
-        endif()
-        if(minor LESS 10)
-            set(minor "0${minor}")
-        endif()
-        set(TVHP_PKG_VERSION "${major}.${minor}")
     endif()
-    message(STATUS "tvhp: package version ${TVHP_PKG_VERSION} (tag '${TVHP_TAG}')")
+    if(minor LESS 10)
+        set(minor "0${minor}")
+    endif()
+    set(TVHP_VERSION_NAME "${major}.${minor}")
+    if(major LESS 10)
+        set(major "0${major}")
+    endif()
+    set(TVHP_PKG_VERSION "${major}.${minor}")
+    message(STATUS "tvhp: package version ${TVHP_PKG_VERSION}, tvhp-v${TVHP_VERSION_NAME}.pkg (tag '${TVHP_TAG}')")
 
     pkg_check_modules(EGL REQUIRED egl)
     pkg_check_modules(GL REQUIRED gl)
@@ -107,10 +110,11 @@ if(ORBIS)
     # old one. ca-bundle.crt is for https (SSL_CERT_FILE, src/main.cpp).
     file(COPY ${CMAKE_SYSROOT}/usr/etc/ca-bundle.crt DESTINATION ${CMAKE_CURRENT_SOURCE_DIR})
 
+    set(TVHP_CONTENT_ID IV0000-BREW04328_00-TVHP000000000000)
     orbis_add_pkg(tvhp
         TITLE tvhp
         TITLE_ID BREW04328
-        CONTENT_ID IV0000-BREW04328_00-TVHP000000000000
+        CONTENT_ID ${TVHP_CONTENT_ID}
         VERSION ${TVHP_PKG_VERSION}
         CATEGORY gdc
         DOWNLOAD_DATA_SIZE 128
@@ -119,4 +123,14 @@ if(ORBIS)
         ASSETS sce_sys assets fonts ca-bundle.crt
         MODULES libEGL.so.1 libGL.so.1 libgallium-${EGL_VERSION}.so libvulkan.so.1
     )
+
+    # The package as released: tvhp-v0.08.pkg, beside the SDK's, which is
+    # named after the content ID.
+    set(TVHP_PKG ${CMAKE_CURRENT_BINARY_DIR}/tvhp-v${TVHP_VERSION_NAME}.pkg)
+    add_custom_command(OUTPUT ${TVHP_PKG}
+        COMMAND ${CMAKE_COMMAND} -E copy
+                ${CMAKE_CURRENT_BINARY_DIR}/${TVHP_CONTENT_ID}.pkg ${TVHP_PKG}
+        DEPENDS tvhp_pkg ${CMAKE_CURRENT_BINARY_DIR}/${TVHP_CONTENT_ID}.pkg
+        VERBATIM)
+    add_custom_target(tvhp_named_pkg ALL DEPENDS ${TVHP_PKG})
 endif()

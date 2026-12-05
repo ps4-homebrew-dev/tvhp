@@ -219,13 +219,6 @@
 	color: #8593ab;
 	border: 2dp #ffffff00;
 	border-radius: 10dp;
-	tab-index: auto;
-}
-
-.field .label:focus {
-	color: #f5b453;
-	border: 2dp #f5b453;
-	background-color: #f5b45314;
 }
 
 input.text, input.password {

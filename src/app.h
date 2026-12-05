@@ -138,13 +138,16 @@ private:
   void CancelReconnect();
   void DeleteSelectedServer();
   void OpenServerMenu();
-  int CurrentFormRow(bool* in_input) const;
-  void FocusFormField(int delta);  // up/down: label -> label, input -> input
-  // Focuses a row's text field with its text selected, so what the PS4's
-  // keyboard types replaces it (it can only append).
-  bool EnterFormInput(int row);
-  bool FocusFormInput();  // right: label -> input
-  bool FocusFormLabel();  // left: input -> label (only at caret start)
+  int CurrentFormRow(int* button) const;
+  void FocusFormRow(int row, int button);
+  // OK on a field: types into it, on the on-screen keyboard (the field
+  // cleared, given its text back if the keyboard is cancelled) or a real
+  // one (the text selected, so typing replaces it).
+  void EditFormField(int row);
+  void EndFormEdit(bool keep);
+  void PollFormEdit(); // every frame: the on-screen keyboard closed?
+  Rml::String* FormValue(int row); // a row's field's text in the model
+  void SetFormValue(int row, const Rml::String& text);
   void HandleKeyConnect(Rml::Event& event, int key);
 
   // --- Main screen -------------------------------------------------------
@@ -310,6 +313,13 @@ private:
   Rml::String cfg_port_ = "9982";
   Rml::String cfg_user_;
   Rml::String cfg_pass_;
+  // The field being typed into (a dialog row), -1 when none; its text from
+  // before, given back if the on-screen keyboard is cancelled.
+  int edit_row_ = -1;
+  Rml::String edit_old_;
+  unsigned edit_text_count_ = 0; // Backend::TextInputCount() when it began
+  double edit_closed_at_ = 0.0;  // when the on-screen keyboard went, no text
+  double edit_ended_at_ = 0.0;
 
   std::vector<ChannelRow> channel_rows_;
   std::vector<EpgRow> epg_rows_;

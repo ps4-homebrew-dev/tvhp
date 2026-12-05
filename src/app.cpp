@@ -353,6 +353,7 @@ void App::Update() {
     player_->ServeRenderer();
 
   PollConnectState();
+  PollFormEdit();
 
   {
     const time_t now = (time_t)tvclock::Now();

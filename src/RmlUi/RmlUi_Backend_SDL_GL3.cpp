@@ -111,6 +111,8 @@ struct BackendData {
 	SDL_GLContext glcontext = nullptr;
 
 	bool running = true;
+
+	unsigned text_input_count = 0; // tvhp: Backend::TextInputCount()
 };
 static Rml::UniquePtr<BackendData> data;
 
@@ -305,6 +307,12 @@ bool Backend::ProcessEvents(Rml::Context* context, KeyDownCallback key_down_call
 	// tvhp: one event's handling, a lambda so that the OK press held back
 	// for its long press (gamepad::HoldOk) can be handled later.
 	auto handle = [&](SDL_Event& ev) {
+#if SDL_MAJOR_VERSION >= 3
+		if (ev.type == SDL_EVENT_TEXT_INPUT)
+#else
+		if (ev.type == SDL_TEXTINPUT)
+#endif
+			data->text_input_count++;
 #if SDL_MAJOR_VERSION == 2
 		if (gamepad::HandleEvent(context, ev))
 			return;
@@ -423,6 +431,47 @@ void Backend::BeginFrame(const std::function<void(int width, int height)>& under
 		data->render_interface.ResetExternalState();
 	}
 	data->render_interface.BeginFrame();
+}
+
+void Backend::StartTextInput()
+{
+	RMLUI_ASSERT(data);
+#if SDL_MAJOR_VERSION >= 3
+	SDL_StartTextInput(data->window);
+#else
+	SDL_StartTextInput();
+#endif
+}
+
+void Backend::StopTextInput()
+{
+	RMLUI_ASSERT(data);
+#if SDL_MAJOR_VERSION >= 3
+	SDL_StopTextInput(data->window);
+#else
+	SDL_StopTextInput();
+#endif
+}
+
+bool Backend::HasScreenKeyboard()
+{
+	return SDL_HasScreenKeyboardSupport();
+}
+
+unsigned Backend::TextInputCount()
+{
+	RMLUI_ASSERT(data);
+	return data->text_input_count;
+}
+
+bool Backend::ScreenKeyboardShown()
+{
+	RMLUI_ASSERT(data);
+#if SDL_MAJOR_VERSION >= 3
+	return SDL_ScreenKeyboardShown(data->window);
+#else
+	return SDL_IsScreenKeyboardShown(data->window);
+#endif
 }
 
 void Backend::PresentFrame()
