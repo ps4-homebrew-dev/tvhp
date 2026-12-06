@@ -137,12 +137,12 @@ if(ORBIS)
         MODULES libEGL.so.1 libGL.so.1 libgallium-${EGL_VERSION}.so libvulkan.so.1
     )
 
-    # The package as released: tvhp-v0.08.pkg, beside the SDK's, which is
-    # named after the content ID.
+    # The package as released: tvhp-v0.08.pkg, a symlink to the SDK's, which
+    # is named after the content ID: one package on disk. (CI uploads what
+    # it points to.)
     set(TVHP_PKG ${CMAKE_CURRENT_BINARY_DIR}/tvhp-v${TVHP_VERSION_NAME}.pkg)
     add_custom_command(OUTPUT ${TVHP_PKG}
-        COMMAND ${CMAKE_COMMAND} -E copy
-                ${CMAKE_CURRENT_BINARY_DIR}/${TVHP_CONTENT_ID}.pkg ${TVHP_PKG}
+        COMMAND ${CMAKE_COMMAND} -E create_symlink ${TVHP_CONTENT_ID}.pkg ${TVHP_PKG}
         DEPENDS tvhp_pkg ${CMAKE_CURRENT_BINARY_DIR}/${TVHP_CONTENT_ID}.pkg
         VERBATIM)
     add_custom_target(tvhp_named_pkg ALL DEPENDS ${TVHP_PKG})
