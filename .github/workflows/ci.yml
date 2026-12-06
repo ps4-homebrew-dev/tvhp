@@ -20,6 +20,8 @@ jobs:
 
       - name: Checkout Homebrew
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install dependencies
         run: |
@@ -35,7 +37,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Homebrew
-          path: "build/tvhp-*.pkg"
+          path: "build/tvhp-v*.pkg"
           if-no-files-found: error
 
   release:

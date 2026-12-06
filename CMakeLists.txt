@@ -1,6 +1,27 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(tvhp)
+# The version is the latest git tag's (v1.2 or v1.2.3), 0.0 without one.
+execute_process(COMMAND git describe --tags --abbrev=0 --match "v[0-9]*"
+                WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+                OUTPUT_VARIABLE TVHP_TAG OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET)
+set(TVHP_VERSION 0.0)
+if(TVHP_TAG MATCHES "^v([0-9]+\\.[0-9]+(\\.[0-9]+)?)$")
+    set(TVHP_VERSION ${CMAKE_MATCH_1})
+endif()
+
+project(tvhp VERSION ${TVHP_VERSION})
+
+# Configure again after tagging.
+execute_process(COMMAND git rev-parse --absolute-git-dir
+                WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+                OUTPUT_VARIABLE git_dir OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET)
+foreach(ref HEAD refs/tags packed-refs)
+    if(git_dir AND EXISTS ${git_dir}/${ref})
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${git_dir}/${ref})
+    endif()
+endforeach()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -69,47 +90,20 @@ target_link_libraries(tvhp PRIVATE
 )
 
 if(ORBIS)
-    # The package's version ("XX.YY" in param.sfo) from the git tag: v0.8 is
-    # 00.08, v1.12 is 01.12. A tag build on GitHub names its tag; elsewhere
-    # the nearest tag before HEAD (run cmake again after tagging), or 00.00
-    # where there is none (a shallow clone).
-    if("$ENV{GITHUB_REF_TYPE}" STREQUAL "tag")
-        set(TVHP_TAG "$ENV{GITHUB_REF_NAME}")
-    else()
-        execute_process(COMMAND git describe --tags --abbrev=0
-                        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-                        OUTPUT_VARIABLE TVHP_TAG OUTPUT_STRIP_TRAILING_WHITESPACE
-                        ERROR_QUIET)
-        # Configured again when a tag comes or HEAD moves, so a build after
-        # tagging is named after the tag.
-        execute_process(COMMAND git rev-parse --absolute-git-dir
-                        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-                        OUTPUT_VARIABLE git_dir OUTPUT_STRIP_TRAILING_WHITESPACE
-                        ERROR_QUIET)
-        if(git_dir)
-            foreach(ref HEAD refs/tags packed-refs)
-                if(EXISTS ${git_dir}/${ref})
-                    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${git_dir}/${ref})
-                endif()
-            endforeach()
-        endif()
-    endif()
-    # The package is named after it too: tvhp-v0.08.pkg.
-    set(major 0)
-    set(minor 0)
-    if(TVHP_TAG MATCHES "^v?([0-9]+)\\.([0-9]+)")
-        math(EXPR major "${CMAKE_MATCH_1}" OUTPUT_FORMAT DECIMAL)
-        math(EXPR minor "${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
+    # param.sfo has XX.YY: 0.8 is 00.08, linked as tvhp-v0.08.pkg.
+    math(EXPR major "${PROJECT_VERSION_MAJOR}")
+    math(EXPR minor "${PROJECT_VERSION_MINOR}")
+    if(major GREATER 99 OR minor GREATER 99)
+        message(FATAL_ERROR "Version ${PROJECT_VERSION} does not fit param.sfo's XX.YY")
     endif()
     if(minor LESS 10)
-        set(minor "0${minor}")
+        set(minor 0${minor})
     endif()
-    set(TVHP_VERSION_NAME "${major}.${minor}")
+    set(TVHP_PKG_VERSION ${major}.${minor})
     if(major LESS 10)
-        set(major "0${major}")
+        set(TVHP_PKG_VERSION 0${TVHP_PKG_VERSION})
     endif()
-    set(TVHP_PKG_VERSION "${major}.${minor}")
-    message(STATUS "tvhp: package version ${TVHP_PKG_VERSION}, tvhp-v${TVHP_VERSION_NAME}.pkg (tag '${TVHP_TAG}')")
+    set(TVHP_PKG ${CMAKE_CURRENT_BINARY_DIR}/tvhp-v${major}.${minor}.pkg)
 
     pkg_check_modules(EGL REQUIRED egl)
     pkg_check_modules(GL REQUIRED gl)
@@ -137,8 +131,6 @@ if(ORBIS)
         MODULES libEGL.so.1 libGL.so.1 libgallium-${EGL_VERSION}.so libvulkan.so.1
     )
 
-    # Create a symlink to the pkg with a nicer name
-    set(TVHP_PKG ${CMAKE_CURRENT_BINARY_DIR}/tvhp-v${TVHP_VERSION_NAME}.pkg)
     add_custom_command(OUTPUT ${TVHP_PKG}
         COMMAND ${CMAKE_COMMAND} -E create_symlink ${TVHP_CONTENT_ID}.pkg ${TVHP_PKG}
         DEPENDS tvhp_pkg ${CMAKE_CURRENT_BINARY_DIR}/${TVHP_CONTENT_ID}.pkg
